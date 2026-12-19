@@ -1,16 +1,27 @@
 @echo off
-chcp 65001 > nul
 cd /d "%~dp0"
 
-if not exist "node_modules" (
-  echo 初回セットアップを実行しています...
+where npm >nul 2>&1
+if errorlevel 1 (
+  if exist "C:\Program Files\nodejs\npm.cmd" (
+    set "PATH=C:\Program Files\nodejs;%PATH%"
+  )
+)
+
+if not exist "node_modules\.bin\vite.cmd" (
+  echo Running initial setup: npm install...
   call npm install
   if errorlevel 1 (
-    echo npm install に失敗しました。Node.js がインストールされているか確認してください。
+    echo npm install failed. Please make sure Node.js is installed.
     pause
     exit /b 1
   )
 )
 
-echo Story Editor を起動しています...
-call npm run dev -- --open
+echo Starting Story Editor...
+call npm run dev -- --open %*
+if errorlevel 1 (
+  echo Failed to start Story Editor.
+  pause
+  exit /b 1
+)
