@@ -1,0 +1,212 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, FilePlus2, FolderOpen, Save } from 'lucide-react';
+import { MatrixEditor } from './components/MatrixEditor';
+import { useStoryStore } from './store/useStoryStore';
+import {
+  clearActiveFileHandle,
+  downloadProjectAsJson,
+  getActiveFileName,
+  loadAutosave,
+  openProjectWithFilePicker,
+  parseStoryProject,
+  saveAutosave,
+  saveProjectAsWithFilePicker,
+  saveProjectToActiveHandle,
+  supportsFileSystemAccess,
+} from './utils/storage';
+
+export function App() {
+  const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
+  const [fileName, setFileName] = useState<string | null>(() => getActiveFileName());
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Restore autosave on mount
+  useEffect(() => {
+    const saved = loadAutosave();
+    if (saved) {
+      setProject(saved, false);
+    }
+  }, [setProject]);
+
+  // Autosave to localStorage on project changes
+  useEffect(() => {
+    saveAutosave(project);
+  }, [project]);
+
+  const showToast = (msg: string) => {
+    setStatusMessage(msg);
+    window.setTimeout(() => {
+      setStatusMessage((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
+
+  const handleNew = () => {
+    if (dirty && !window.confirm('未保存の変更があります。新規プロジェクトを作成しますか？')) {
+      return;
+    }
+    clearActiveFileHandle();
+    setFileName(null);
+    resetProject();
+    showToast('新規プロジェクトを作成しました');
+  };
+
+  const handleOpen = async () => {
+    if (supportsFileSystemAccess()) {
+      try {
+        const res = await openProjectWithFilePicker();
+        if (res) {
+          setProject(res.project, false);
+          setFileName(res.fileName);
+          showToast(`${res.fileName} を開きました`);
+        }
+        return;
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return;
+        // Fall through to standard file input
+      }
+    }
+    fileInputRef.current?.click();
+  };
+
+  const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const loaded = parseStoryProject(text);
+      clearActiveFileHandle();
+      setProject(loaded, false);
+      setFileName(file.name);
+      showToast(`${file.name} を読み込みました`);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'ファイルの読み込みに失敗しました');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSave = async () => {
+    if (supportsFileSystemAccess()) {
+      try {
+        const savedName =
+          (await saveProjectToActiveHandle(project)) ??
+          (await saveProjectAsWithFilePicker(project));
+        if (savedName) {
+          setFileName(savedName);
+          markSaved();
+          showToast(`${savedName} に保存しました`);
+        }
+        return;
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return;
+      }
+    }
+    downloadProjectAsJson(project);
+    markSaved();
+    showToast('JSON ファイルをダウンロードしました');
+  };
+
+  const handleExport = () => {
+    downloadProjectAsJson(project);
+    showToast('JSON ファイルをエクスポートしました');
+  };
+
+  // Ctrl+S / Cmd+S shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSave();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-100">
+      {/* Top Toolbar */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <span className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-bold tracking-wide text-white">
+            Story Editor
+          </span>
+          <input
+            type="text"
+            value={project.meta.title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label="作品タイトル"
+            className="w-56 rounded-md border border-transparent px-2 py-1 text-sm font-bold text-slate-800 hover:border-slate-300 focus:border-indigo-400 focus:bg-slate-50 focus:outline-none sm:w-72"
+          />
+          <span className="hidden text-xs text-slate-500 md:inline">
+            {fileName ? `${fileName} ` : ''}
+            {dirty ? (
+              <span className="font-semibold text-amber-600">● 未保存</span>
+            ) : (
+              <span className="text-emerald-600">✓ 保存済み</span>
+            )}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {statusMessage && (
+            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-xs text-white">
+              {statusMessage}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleNew}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" />
+            新規
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpen()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            開く
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+          >
+            <Save className="h-3.5 w-3.5" />
+            保存
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            title="JSONファイルをダウンロード"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            JSON出力
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.story.json,application/json"
+            onChange={(e) => void handleFileInputChange(e)}
+            className="hidden"
+          />
+        </div>
+      </header>
+
+      {/* Main Matrix Area */}
+      <MatrixEditor />
+    </div>
+  );
+}
+
+export default App;

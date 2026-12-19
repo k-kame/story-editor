@@ -1,0 +1,415 @@
+import { create } from 'zustand';
+import {
+  BeatCard,
+  MatrixColumn,
+  MatrixRow,
+  PHASES,
+  RowSection,
+  StoryProject,
+  makeCellKey,
+} from '../types/story';
+
+function createId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createDefaultProject(): StoryProject {
+  const now = new Date().toISOString();
+
+  const rows: MatrixRow[] = [
+    { id: 'row-char-1', section: 'character', label: 'キャラ1（主人公）' },
+    { id: 'row-char-2', section: 'character', label: 'キャラ2' },
+    { id: 'row-char-3', section: 'character', label: 'キャラ3' },
+    { id: 'row-struct-1', section: 'structure', label: '障害' },
+    { id: 'row-struct-2', section: 'structure', label: '(サブ)コンセプト' },
+    { id: 'row-struct-3', section: 'structure', label: 'テーマ' },
+  ];
+
+  const columns: MatrixColumn[] = PHASES.map((phase) => ({
+    id: `col-${phase.id.toLowerCase()}-1`,
+    phase: phase.id,
+    label: phase.isTurningPoint ? phase.infoLabel ?? phase.label : `${phase.label}（${phase.subtitle}）`,
+    ...(phase.isTurningPoint ? { insightNote: '', shiftNote: '' } : {}),
+  }));
+
+  return {
+    version: '1.0',
+    meta: {
+      id: createId('proj'),
+      title: '新規ストーリー',
+      updatedAt: now,
+    },
+    coreElements: {
+      concept: { whatIf: '', genre: '', notes: '' },
+      theme: { statement: '', notes: '' },
+    },
+    rows,
+    columns,
+    beats: {},
+    unplacedBeats: [],
+  };
+}
+
+interface StoryState {
+  project: StoryProject;
+  dirty: boolean;
+
+  setTitle: (title: string) => void;
+  setProject: (project: StoryProject, markDirty?: boolean) => void;
+  resetProject: () => void;
+  markSaved: () => void;
+
+  // Column operations (horizontal axis)
+  insertColumn: (targetColId: string, position: 'before' | 'after') => void;
+  updateColumn: (colId: string, patch: Partial<MatrixColumn>) => void;
+  moveColumn: (colId: string, direction: 'left' | 'right') => void;
+  deleteColumn: (colId: string) => void;
+
+  // Row operations (vertical axis)
+  addRow: (section: RowSection, label?: string) => void;
+  insertRow: (targetRowId: string, position: 'above' | 'below', asSplit?: boolean) => void;
+  updateRow: (rowId: string, patch: Partial<MatrixRow>) => void;
+  moveRow: (rowId: string, direction: 'up' | 'down') => void;
+  deleteRow: (rowId: string) => void;
+
+  // Beat operations (cells)
+  addBeat: (rowId: string, colId: string, beat?: Partial<BeatCard>) => BeatCard;
+  updateBeat: (rowId: string, colId: string, beatId: string, patch: Partial<BeatCard>) => void;
+  deleteBeat: (rowId: string, colId: string, beatId: string) => void;
+  moveBeat: (
+    fromRowId: string,
+    fromColId: string,
+    beatId: string,
+    toRowId: string,
+    toColId: string,
+  ) => void;
+}
+
+function touchProject(project: StoryProject): StoryProject {
+  return {
+    ...project,
+    meta: {
+      ...project.meta,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export const useStoryStore = create<StoryState>((set) => ({
+  project: createDefaultProject(),
+  dirty: false,
+
+  setTitle: (title) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        meta: { ...state.project.meta, title },
+      }),
+    })),
+
+  setProject: (project, markDirty = false) =>
+    set({
+      project,
+      dirty: markDirty,
+    }),
+
+  resetProject: () =>
+    set({
+      project: createDefaultProject(),
+      dirty: false,
+    }),
+
+  markSaved: () => set({ dirty: false }),
+
+  insertColumn: (targetColId, position) =>
+    set((state) => {
+      const cols = [...state.project.columns];
+      const idx = cols.findIndex((c) => c.id === targetColId);
+      if (idx === -1) return state;
+
+      const target = cols[idx];
+      const samePhaseCount = cols.filter((c) => c.phase === target.phase).length;
+      const phaseDef = PHASES.find((p) => p.id === target.phase);
+
+      const newCol: MatrixColumn = {
+        id: createId('col'),
+        phase: target.phase,
+        label: `${phaseDef?.shortLabel ?? target.phase}-${samePhaseCount + 1}`,
+        ...(phaseDef?.isTurningPoint ? { insightNote: '', shiftNote: '' } : {}),
+      };
+
+      const insertIdx = position === 'before' ? idx : idx + 1;
+      cols.splice(insertIdx, 0, newCol);
+
+      return {
+        dirty: true,
+        project: touchProject({ ...state.project, columns: cols }),
+      };
+    }),
+
+  updateColumn: (colId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        columns: state.project.columns.map((c) => (c.id === colId ? { ...c, ...patch } : c)),
+      }),
+    })),
+
+  moveColumn: (colId, direction) =>
+    set((state) => {
+      const cols = [...state.project.columns];
+      const idx = cols.findIndex((c) => c.id === colId);
+      if (idx === -1) return state;
+
+      const targetIdx = direction === 'left' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= cols.length) return state;
+
+      // Keep columns grouped within the same phase
+      if (cols[targetIdx].phase !== cols[idx].phase) return state;
+
+      const [removed] = cols.splice(idx, 1);
+      cols.splice(targetIdx, 0, removed);
+
+      return {
+        dirty: true,
+        project: touchProject({ ...state.project, columns: cols }),
+      };
+    }),
+
+  deleteColumn: (colId) =>
+    set((state) => {
+      const target = state.project.columns.find((c) => c.id === colId);
+      if (!target) return state;
+
+      const samePhaseCount = state.project.columns.filter((c) => c.phase === target.phase).length;
+      if (samePhaseCount <= 1) return state;
+
+      const nextBeats = { ...state.project.beats };
+      for (const key of Object.keys(nextBeats) as Array<keyof typeof nextBeats>) {
+        if (key.endsWith(`__${colId}`)) {
+          delete nextBeats[key];
+        }
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          columns: state.project.columns.filter((c) => c.id !== colId),
+          beats: nextBeats,
+        }),
+      };
+    }),
+
+  addRow: (section, label) =>
+    set((state) => {
+      const rows = [...state.project.rows];
+      const sectionRows = rows.filter((r) => r.section === section);
+      const defaultLabel =
+        section === 'character'
+          ? `キャラ${sectionRows.length + 1}`
+          : `要素${sectionRows.length + 1}`;
+
+      const newRow: MatrixRow = {
+        id: createId('row'),
+        section,
+        label: label ?? defaultLabel,
+      };
+
+      if (section === 'character') {
+        const lastCharIdx = rows.reduce((acc, r, i) => (r.section === 'character' ? i : acc), -1);
+        rows.splice(lastCharIdx + 1, 0, newRow);
+      } else {
+        rows.push(newRow);
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({ ...state.project, rows }),
+      };
+    }),
+
+  insertRow: (targetRowId, position, asSplit = false) =>
+    set((state) => {
+      const rows = [...state.project.rows];
+      const idx = rows.findIndex((r) => r.id === targetRowId);
+      if (idx === -1) return state;
+
+      const target = rows[idx];
+      const newRow: MatrixRow = asSplit
+        ? {
+            id: createId('row'),
+            section: target.section,
+            label: target.label,
+            subLabel: '内面・アーク',
+          }
+        : {
+            id: createId('row'),
+            section: target.section,
+            label: target.section === 'character' ? '新規キャラ' : '新規要素',
+          };
+
+      const insertIdx = position === 'above' ? idx : idx + 1;
+      rows.splice(insertIdx, 0, newRow);
+
+      return {
+        dirty: true,
+        project: touchProject({ ...state.project, rows }),
+      };
+    }),
+
+  updateRow: (rowId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        rows: state.project.rows.map((r) => (r.id === rowId ? { ...r, ...patch } : r)),
+      }),
+    })),
+
+  moveRow: (rowId, direction) =>
+    set((state) => {
+      const rows = [...state.project.rows];
+      const idx = rows.findIndex((r) => r.id === rowId);
+      if (idx === -1) return state;
+
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= rows.length) return state;
+
+      // Keep rows within their own section (character vs structure)
+      if (rows[targetIdx].section !== rows[idx].section) return state;
+
+      const [removed] = rows.splice(idx, 1);
+      rows.splice(targetIdx, 0, removed);
+
+      return {
+        dirty: true,
+        project: touchProject({ ...state.project, rows }),
+      };
+    }),
+
+  deleteRow: (rowId) =>
+    set((state) => {
+      const target = state.project.rows.find((r) => r.id === rowId);
+      if (!target) return state;
+
+      const sectionCount = state.project.rows.filter((r) => r.section === target.section).length;
+      if (sectionCount <= 1) return state;
+
+      const nextBeats = { ...state.project.beats };
+      for (const key of Object.keys(nextBeats) as Array<keyof typeof nextBeats>) {
+        if (key.startsWith(`${rowId}__`)) {
+          delete nextBeats[key];
+        }
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          rows: state.project.rows.filter((r) => r.id !== rowId),
+          beats: nextBeats,
+        }),
+      };
+    }),
+
+  addBeat: (rowId, colId, beat) => {
+    const newBeat: BeatCard = {
+      id: createId('beat'),
+      title: beat?.title ?? '新しいビート',
+      role: beat?.role ?? 'other',
+      progressInfo: beat?.progressInfo ?? '',
+      endingQuestion: beat?.endingQuestion ?? '',
+      body: beat?.body ?? '',
+      tags: beat?.tags ?? [],
+    };
+
+    set((state) => {
+      const key = makeCellKey(rowId, colId);
+      const existing = state.project.beats[key] ?? [];
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: {
+            ...state.project.beats,
+            [key]: [...existing, newBeat],
+          },
+        }),
+      };
+    });
+
+    return newBeat;
+  },
+
+  updateBeat: (rowId, colId, beatId, patch) =>
+    set((state) => {
+      const key = makeCellKey(rowId, colId);
+      const existing = state.project.beats[key] ?? [];
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: {
+            ...state.project.beats,
+            [key]: existing.map((b) => (b.id === beatId ? { ...b, ...patch } : b)),
+          },
+        }),
+      };
+    }),
+
+  deleteBeat: (rowId, colId, beatId) =>
+    set((state) => {
+      const key = makeCellKey(rowId, colId);
+      const existing = state.project.beats[key] ?? [];
+      const filtered = existing.filter((b) => b.id !== beatId);
+      const nextBeats = { ...state.project.beats };
+      if (filtered.length === 0) {
+        delete nextBeats[key];
+      } else {
+        nextBeats[key] = filtered;
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: nextBeats,
+        }),
+      };
+    }),
+
+  moveBeat: (fromRowId, fromColId, beatId, toRowId, toColId) =>
+    set((state) => {
+      const fromKey = makeCellKey(fromRowId, fromColId);
+      const toKey = makeCellKey(toRowId, toColId);
+      if (fromKey === toKey) return state;
+
+      const fromList = state.project.beats[fromKey] ?? [];
+      const target = fromList.find((b) => b.id === beatId);
+      if (!target) return state;
+
+      const nextBeats = { ...state.project.beats };
+      const remaining = fromList.filter((b) => b.id !== beatId);
+      if (remaining.length === 0) {
+        delete nextBeats[fromKey];
+      } else {
+        nextBeats[fromKey] = remaining;
+      }
+
+      nextBeats[toKey] = [...(nextBeats[toKey] ?? []), target];
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: nextBeats,
+        }),
+      };
+    }),
+}));
