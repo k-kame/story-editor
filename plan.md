@@ -4,7 +4,7 @@
 
 『工学的ストーリー創作入門』の創作メソッド（6つのコア要素・4パート構成・転換点と情報のサイクル・人物設定・ビートシート）を、**システマティックに実行・検証するための個人向け Web アプリ**。
 
-- [sheat-outline.png](file:///media/k-kame/HDD-2TB/Dropbox/writing/創作論/工学的ストーリー創作入門/sheat-outline.png) / [sheat-outline-02.png](file:///media/k-kame/HDD-2TB/Dropbox/writing/創作論/工学的ストーリー創作入門/sheat-outline-02.png) のマトリクス構造をベースにする。
+- [sheat-outline.png](./docs/references/sheat-outline.png) / [sheat-outline-02.png](./docs/references/sheat-outline-02.png) のマトリクス構造をベースにする。
 - 複数の PC から同じデータを扱えるよう、**Dropbox または Google Drive をストレージ**として利用する。
 
 ---
