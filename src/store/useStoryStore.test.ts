@@ -118,6 +118,13 @@ describe('useStoryStore', () => {
     store.addBeat(linkedRow!.id, col1, { title: '非表示中も保持' });
     expect(useStoryStore.getState().project.beats[makeCellKey(linkedRow!.id, col1)]).toHaveLength(1);
 
+    // Reordering character moves both character list and matrix rows
+    store.moveCharacter(created.id, 'up');
+    const charsAfterMove = useStoryStore.getState().project.characters;
+    expect(charsAfterMove[2].id).toBe(created.id);
+    const charRowsAfterMove = useStoryStore.getState().project.rows.filter((r) => r.section === 'character');
+    expect(charRowsAfterMove[2].characterId).toBe(created.id);
+
     store.deleteCharacter(created.id);
     expect(useStoryStore.getState().project.characters).toHaveLength(3);
     expect(useStoryStore.getState().project.rows.find((r) => r.id === linkedRow?.id)).toBeUndefined();

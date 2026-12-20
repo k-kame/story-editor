@@ -8,7 +8,6 @@ import {
   clearActiveFileHandle,
   downloadProjectAsJson,
   getActiveFileName,
-  loadAutosave,
   openProjectWithFilePicker,
   parseStoryProject,
   saveAutosave,
@@ -17,26 +16,36 @@ import {
   supportsFileSystemAccess,
 } from './utils/storage';
 
+const ACTIVE_TAB_KEY = 'story-editor:activeTab:v1';
+
 export function App() {
   const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
-  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix'>('matrix');
+  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix'>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_TAB_KEY);
+      if (saved === 'core' || saved === 'characters' || saved === 'matrix') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'matrix';
+  });
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(() => getActiveFileName());
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Restore autosave on mount
-  useEffect(() => {
-    const saved = loadAutosave();
-    if (saved) {
-      setProject(saved, false);
-    }
-  }, [setProject]);
-
   // Autosave to localStorage on project changes
   useEffect(() => {
     saveAutosave(project);
   }, [project]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_TAB_KEY, activeTab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeTab]);
 
   const showToast = (msg: string) => {
     setStatusMessage(msg);

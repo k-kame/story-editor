@@ -13,6 +13,7 @@ import {
   ThemeData,
   makeCellKey,
 } from '../types/story';
+import { loadAutosave } from '../utils/storage';
 
 function createId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -128,6 +129,7 @@ interface StoryState {
   // Character operations (Step 2A)
   addCharacter: (name?: string, alsoAddRow?: boolean) => CharacterProfile;
   updateCharacter: (charId: string, patch: Partial<Pick<CharacterProfile, 'name' | 'role'>>) => void;
+  moveCharacter: (charId: string, direction: 'up' | 'down') => void;
   toggleCharacterInMatrix: (charId: string) => void;
   updateCharacterCategory: (charId: string, key: keyof CharacterCategories, value: string) => void;
   setCharacterQuestionAnswer: (charId: string, questionId: string, answer: string) => void;
@@ -179,7 +181,7 @@ function touchProject(project: StoryProject): StoryProject {
 }
 
 export const useStoryStore = create<StoryState>((set) => ({
-  project: createDefaultProject(),
+  project: loadAutosave() ?? createDefaultProject(),
   dirty: false,
 
   setTitle: (title) =>
@@ -296,6 +298,49 @@ export const useStoryStore = create<StoryState>((set) => ({
           ...state.project,
           characters: nextChars,
           rows: nextRows,
+        }),
+      };
+    }),
+
+  moveCharacter: (charId, direction) =>
+    set((state) => {
+      const chars = [...state.project.characters];
+      const idx = chars.findIndex((c) => c.id === charId);
+      if (idx === -1) return state;
+
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= chars.length) return state;
+
+      const [removed] = chars.splice(idx, 1);
+      chars.splice(targetIdx, 0, removed);
+
+      // Reorder character rows in matrix to match the new character order
+      const charRows = state.project.rows.filter((r) => r.section === 'character');
+      const structureRows = state.project.rows.filter((r) => r.section === 'structure');
+      const orderedCharRows: MatrixRow[] = [];
+      const usedRowIds = new Set<string>();
+
+      for (const c of chars) {
+        for (const r of charRows) {
+          if (r.characterId === c.id) {
+            orderedCharRows.push(r);
+            usedRowIds.add(r.id);
+          }
+        }
+      }
+      // Keep any unlinked character rows at the end of character section
+      for (const r of charRows) {
+        if (!usedRowIds.has(r.id)) {
+          orderedCharRows.push(r);
+        }
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          characters: chars,
+          rows: [...orderedCharRows, ...structureRows],
         }),
       };
     }),
@@ -530,6 +575,9 @@ export const useStoryStore = create<StoryState>((set) => ({
       if (targetIdx < 0 || targetIdx >= rows.length) return state;
 
       if (rows[targetIdx].section !== rows[idx].section) return state;
+      if (rows[idx].section === 'character' && rows[targetIdx].characterId !== rows[idx].characterId) {
+        return state;
+      }
 
       const [removed] = rows.splice(idx, 1);
       rows.splice(targetIdx, 0, removed);

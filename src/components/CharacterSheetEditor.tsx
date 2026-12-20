@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HelpCircle, Plus, Trash2, User } from 'lucide-react';
+import { ArrowDown, ArrowUp, HelpCircle, Plus, Trash2, User } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { CHARACTER_QUESTIONS, CharacterCategories } from '../types/story';
 
@@ -82,6 +82,7 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
     project,
     addCharacter,
     updateCharacter,
+    moveCharacter,
     toggleCharacterInMatrix,
     updateCharacterCategory,
     setCharacterQuestionAnswer,
@@ -140,12 +141,12 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
               「追加」からキャラクターを作成してください。
             </p>
           ) : (
-            project.characters.map((char) => {
+            project.characters.map((char, idx) => {
               const isSelected = char.id === selected?.id;
               return (
                 <div
                   key={char.id}
-                  className={`flex items-center gap-2 rounded-lg px-2.5 py-2 transition ${
+                  className={`group flex items-center gap-1.5 rounded-lg px-2 py-2 transition ${
                     isSelected
                       ? 'bg-indigo-50 text-indigo-900 ring-1 ring-indigo-200'
                       : 'text-slate-700 hover:bg-slate-50'
@@ -175,6 +176,28 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                       <p className="truncate text-[11px] text-slate-500">{char.role}</p>
                     )}
                   </button>
+                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveCharacter(char.id, 'up')}
+                      title="上へ移動"
+                      aria-label={`${char.name} を上へ移動`}
+                      className="rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === project.characters.length - 1}
+                      onClick={() => moveCharacter(char.id, 'down')}
+                      title="下へ移動"
+                      aria-label={`${char.name} を下へ移動`}
+                      className="rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })

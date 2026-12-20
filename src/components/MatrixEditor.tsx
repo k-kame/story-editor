@@ -224,22 +224,26 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
                   挿入
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => moveRow(row.id, 'up')}
-                title="上へ移動"
-                className="rounded border border-slate-200 bg-white p-0.5 text-slate-500 hover:bg-slate-100"
-              >
-                <ArrowUp className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => moveRow(row.id, 'down')}
-                title="下へ移動"
-                className="rounded border border-slate-200 bg-white p-0.5 text-slate-500 hover:bg-slate-100"
-              >
-                <ArrowDown className="h-3 w-3" />
-              </button>
+              {(row.section === 'structure' || sameCharRowCount > 1) && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => moveRow(row.id, 'up')}
+                    title="上へ移動"
+                    className="rounded border border-slate-200 bg-white p-0.5 text-slate-500 hover:bg-slate-100"
+                  >
+                    <ArrowUp className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveRow(row.id, 'down')}
+                    title="下へ移動"
+                    className="rounded border border-slate-200 bg-white p-0.5 text-slate-500 hover:bg-slate-100"
+                  >
+                    <ArrowDown className="h-3 w-3" />
+                  </button>
+                </>
+              )}
               {canDeleteRow && (
                 <button
                   type="button"
