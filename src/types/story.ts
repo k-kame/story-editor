@@ -156,6 +156,7 @@ export interface CharacterProfile {
   id: string;
   name: string;
   role: string;
+  showInMatrix: boolean;
   categories: CharacterCategories;
   questionAnswers: Record<string, string>;
 }

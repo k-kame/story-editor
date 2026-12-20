@@ -76,10 +76,15 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
   const [showDock, setShowDock] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
-  const characterRows = useMemo(
-    () => project.rows.filter((r) => r.section === 'character'),
-    [project.rows],
-  );
+  const visibleCharacterRows = useMemo(() => {
+    const charMap = new Map(project.characters.map((c) => [c.id, c]));
+    return project.rows.filter((r) => {
+      if (r.section !== 'character') return false;
+      if (!r.characterId) return true;
+      const linked = charMap.get(r.characterId);
+      return linked ? linked.showInMatrix : true;
+    });
+  }, [project.rows, project.characters]);
   const structureRows = useMemo(
     () => project.rows.filter((r) => r.section === 'structure'),
     [project.rows],
@@ -139,6 +144,16 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
   };
 
   const renderRow = (row: MatrixRow, sectionCount: number, isFirstInStructure: boolean) => {
+    const linkedChar = row.characterId
+      ? project.characters.find((c) => c.id === row.characterId)
+      : undefined;
+    const sameCharRowCount =
+      row.section === 'character'
+        ? project.rows.filter((r) => r.section === 'character' && r.characterId === row.characterId)
+            .length
+        : 0;
+    const canDeleteRow = row.section === 'character' ? sameCharRowCount > 1 : sectionCount > 1;
+
     return (
       <tr
         key={row.id}
@@ -154,13 +169,19 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
           }`}
         >
           <div className="group flex flex-col gap-1">
-            <input
-              type="text"
-              value={row.label}
-              onChange={(e) => updateRow(row.id, { label: e.target.value })}
-              aria-label="行ラベル"
-              className="w-full rounded px-1.5 py-0.5 text-sm font-semibold text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300"
-            />
+            {row.section === 'character' ? (
+              <div className="px-1.5 py-0.5 text-sm font-semibold text-slate-800">
+                {linkedChar?.name ?? row.label}
+              </div>
+            ) : (
+              <input
+                type="text"
+                value={row.label}
+                onChange={(e) => updateRow(row.id, { label: e.target.value })}
+                aria-label="行ラベル"
+                className="w-full rounded px-1.5 py-0.5 text-sm font-semibold text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              />
+            )}
             {row.subLabel !== undefined ? (
               <input
                 type="text"
@@ -192,15 +213,17 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
                 <Rows2 className="h-3 w-3" />
                 分割
               </button>
-              <button
-                type="button"
-                onClick={() => insertRow(row.id, 'below', false)}
-                title="下に新しい行を挿入"
-                className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
-              >
-                <Plus className="h-3 w-3" />
-                挿入
-              </button>
+              {row.section === 'structure' && (
+                <button
+                  type="button"
+                  onClick={() => insertRow(row.id, 'below', false)}
+                  title="下に新しい行を挿入"
+                  className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                >
+                  <Plus className="h-3 w-3" />
+                  挿入
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => moveRow(row.id, 'up')}
@@ -217,11 +240,11 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
               >
                 <ArrowDown className="h-3 w-3" />
               </button>
-              {sectionCount > 1 && (
+              {canDeleteRow && (
                 <button
                   type="button"
                   onClick={() => deleteRow(row.id)}
-                  title="行を削除"
+                  title={row.section === 'character' ? '分割行を削除' : '行を削除'}
                   className="rounded border border-slate-200 bg-white p-0.5 text-rose-500 hover:bg-rose-50"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -454,22 +477,16 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
 
         <tbody>
           {/* Upper Section: Characters */}
-          {characterRows.map((row) => renderRow(row, characterRows.length, false))}
-
-          {/* Add Character Row Bar */}
-          <tr className="border-t border-slate-200 bg-white/80">
-            <td className="sticky left-0 z-10 border-r border-slate-300 bg-white px-3 py-1.5">
-              <button
-                type="button"
-                onClick={() => addRow('character')}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                キャラ行を追加
-              </button>
-            </td>
-            <td colSpan={orderedColumns.length} className="bg-slate-50/30" />
-          </tr>
+          {visibleCharacterRows.length > 0 ? (
+            visibleCharacterRows.map((row) => renderRow(row, visibleCharacterRows.length, false))
+          ) : (
+            <tr className="border-t border-slate-200 bg-white">
+              <td className="sticky left-0 z-10 border-r border-slate-300 bg-white px-3 py-3 text-xs text-slate-500">
+                表示中のキャラがありません。「2. キャラクター設計」で追加・表示ONにしてください。
+              </td>
+              <td colSpan={orderedColumns.length} className="bg-white" />
+            </tr>
+          )}
 
           {/* Lower Section: Structure (separated by dashed line) */}
           {structureRows.map((row, idx) => renderRow(row, structureRows.length, idx === 0))}

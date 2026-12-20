@@ -109,24 +109,37 @@ describe('useStoryStore', () => {
     expect(updatedChar?.categories.innerDemon).toBe('面倒事を避ける癖');
     expect(updatedChar?.questionAnswers.q_wound).toBe('過去の失敗');
 
+    store.toggleCharacterInMatrix(created.id);
+    expect(
+      useStoryStore.getState().project.characters.find((c) => c.id === created.id)?.showInMatrix,
+    ).toBe(false);
+    // Row and beats remain preserved when hidden
+    const col1 = store.project.columns[0].id;
+    store.addBeat(linkedRow!.id, col1, { title: '非表示中も保持' });
+    expect(useStoryStore.getState().project.beats[makeCellKey(linkedRow!.id, col1)]).toHaveLength(1);
+
     store.deleteCharacter(created.id);
     expect(useStoryStore.getState().project.characters).toHaveLength(3);
-    expect(useStoryStore.getState().project.rows.find((r) => r.id === linkedRow?.id)?.characterId).toBeUndefined();
+    expect(useStoryStore.getState().project.rows.find((r) => r.id === linkedRow?.id)).toBeUndefined();
+    expect(useStoryStore.getState().project.beats[makeCellKey(linkedRow!.id, col1)]).toBeUndefined();
 
-    // Legacy Step 1 JSON normalization
+    // Legacy Step 1 JSON normalization (auto-creates character profile for unlinked character row)
     const legacy = parseStoryProject(
       JSON.stringify({
         version: '1.0',
         meta: { id: 'p1', title: '旧データ', updatedAt: '2026-12-19T00:00:00Z' },
         coreElements: { concept: { whatIf: '旧WhatIf', genre: '', notes: '' }, theme: { statement: '', notes: '' } },
-        rows: [],
+        rows: [{ id: 'r1', section: 'character', label: '旧キャラ' }],
         columns: [],
         beats: {},
       }),
     );
     expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
     expect(legacy.coreElements.skeleton.problem).toBe('');
-    expect(legacy.characters).toEqual([]);
+    expect(legacy.characters).toHaveLength(1);
+    expect(legacy.characters[0].name).toBe('旧キャラ');
+    expect(legacy.characters[0].showInMatrix).toBe(true);
+    expect(legacy.rows[0].characterId).toBe(legacy.characters[0].id);
     expect(legacy.checklistChecks).toEqual({});
   });
 

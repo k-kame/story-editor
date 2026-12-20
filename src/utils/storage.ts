@@ -54,6 +54,49 @@ export function parseStoryProject(raw: string): StoryProject {
   const rawTheme = data.coreElements?.theme as Partial<StoryProject['coreElements']['theme']> | undefined;
   const rawSkeleton = data.coreElements?.skeleton as Partial<StoryProject['coreElements']['skeleton']> | undefined;
 
+  const normalizedCharacters = (Array.isArray(data.characters) ? data.characters : []).map((c) => ({
+    ...c,
+    showInMatrix: c.showInMatrix ?? true,
+    categories: c.categories ?? {
+      surface: '',
+      backstory: '',
+      innerDemon: '',
+      worldview: '',
+      goalAndMotive: '',
+      actions: '',
+      arc: '',
+    },
+    questionAnswers: c.questionAnswers ?? {},
+  }));
+
+  const charIdSet = new Set(normalizedCharacters.map((c) => c.id));
+  const normalizedRows = data.rows.map((row) => {
+    if (row.section !== 'character') return row;
+    if (row.characterId && charIdSet.has(row.characterId)) return row;
+
+    const autoCharId = `char-legacy-${row.id}`;
+    if (!charIdSet.has(autoCharId)) {
+      charIdSet.add(autoCharId);
+      normalizedCharacters.push({
+        id: autoCharId,
+        name: row.label || 'キャラ',
+        role: '',
+        showInMatrix: true,
+        categories: {
+          surface: '',
+          backstory: '',
+          innerDemon: '',
+          worldview: '',
+          goalAndMotive: '',
+          actions: '',
+          arc: '',
+        },
+        questionAnswers: {},
+      });
+    }
+    return { ...row, characterId: autoCharId };
+  });
+
   return {
     version: data.version ?? '1.0',
     meta: {
@@ -91,8 +134,8 @@ export function parseStoryProject(raw: string): StoryProject {
         goal: rawSkeleton?.goal ?? '',
       },
     },
-    characters: Array.isArray(data.characters) ? data.characters : [],
-    rows: data.rows,
+    characters: normalizedCharacters,
+    rows: normalizedRows,
     columns: data.columns,
     beats: data.beats,
     unplacedBeats: Array.isArray(data.unplacedBeats) ? data.unplacedBeats : [],

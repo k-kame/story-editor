@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HelpCircle, Link2, Plus, Trash2, User } from 'lucide-react';
+import { HelpCircle, Plus, Trash2, User } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { CHARACTER_QUESTIONS, CharacterCategories } from '../types/story';
 
@@ -82,10 +82,10 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
     project,
     addCharacter,
     updateCharacter,
+    toggleCharacterInMatrix,
     updateCharacterCategory,
     setCharacterQuestionAnswer,
     deleteCharacter,
-    addRow,
   } = useStoryStore();
 
   const [showAllQuestions, setShowAllQuestions] = useState(false);
@@ -105,9 +105,6 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
     const created = addCharacter(undefined, true);
     onSelectCharacter(created.id);
   };
-
-  const isLinkedToMatrix = (charId: string) =>
-    project.rows.some((r) => r.section === 'character' && r.characterId === charId);
 
   const visibleQuestions = showAllQuestions
     ? CHARACTER_QUESTIONS
@@ -133,6 +130,10 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
           </button>
         </div>
 
+        <div className="border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-[11px] text-slate-500">
+          ☑ チェックONでアウトラインに表示
+        </div>
+
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
           {project.characters.length === 0 ? (
             <p className="p-3 text-xs text-slate-500">
@@ -142,33 +143,39 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
             project.characters.map((char) => {
               const isSelected = char.id === selected?.id;
               return (
-                <button
+                <div
                   key={char.id}
-                  type="button"
-                  onClick={() => onSelectCharacter(char.id)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                  className={`flex items-center gap-2 rounded-lg px-2.5 py-2 transition ${
                     isSelected
                       ? 'bg-indigo-50 text-indigo-900 ring-1 ring-indigo-200'
                       : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={char.showInMatrix}
+                    onChange={() => toggleCharacterInMatrix(char.id)}
+                    title="アウトラインマトリクスに表示"
+                    aria-label={`${char.name} をアウトラインマトリクスに表示`}
+                    className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onSelectCharacter(char.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p
+                      className={`truncate text-sm font-semibold ${
+                        char.showInMatrix ? '' : 'text-slate-400'
+                      }`}
+                    >
                       {char.name || '（無題のキャラ）'}
                     </p>
                     {char.role && (
                       <p className="truncate text-[11px] text-slate-500">{char.role}</p>
                     )}
-                  </div>
-                  {isLinkedToMatrix(char.id) && (
-                    <span
-                      title="マトリクス行と連携中"
-                      className="ml-2 shrink-0 text-indigo-400"
-                    >
-                      <Link2 className="h-3.5 w-3.5" />
-                    </span>
-                  )}
-                </button>
+                  </button>
+                </div>
               );
             })
           )}
@@ -216,20 +223,10 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 pt-5">
-                  {!isLinkedToMatrix(selected.id) && (
-                    <button
-                      type="button"
-                      onClick={() => addRow('character', selected.name, selected.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      マトリクスに行を追加
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm(`「${selected.name}」を削除しますか？`)) {
+                      if (window.confirm(`「${selected.name}」を削除しますか？（マトリクス上のビートも削除されます）`)) {
                         deleteCharacter(selected.id);
                       }
                     }}

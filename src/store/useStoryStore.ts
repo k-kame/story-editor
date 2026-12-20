@@ -26,6 +26,7 @@ function createEmptyCharacter(id: string, name: string, role = ''): CharacterPro
     id,
     name,
     role,
+    showInMatrix: true,
     categories: {
       surface: '',
       backstory: '',
@@ -127,6 +128,7 @@ interface StoryState {
   // Character operations (Step 2A)
   addCharacter: (name?: string, alsoAddRow?: boolean) => CharacterProfile;
   updateCharacter: (charId: string, patch: Partial<Pick<CharacterProfile, 'name' | 'role'>>) => void;
+  toggleCharacterInMatrix: (charId: string) => void;
   updateCharacterCategory: (charId: string, key: keyof CharacterCategories, value: string) => void;
   setCharacterQuestionAnswer: (charId: string, questionId: string, answer: string) => void;
   deleteCharacter: (charId: string) => void;
@@ -239,7 +241,7 @@ export const useStoryStore = create<StoryState>((set) => ({
       }),
     })),
 
-  addCharacter: (name, alsoAddRow = false) => {
+  addCharacter: (name, alsoAddRow = true) => {
     const id = createId('char');
     let created: CharacterProfile | null = null;
 
@@ -298,6 +300,17 @@ export const useStoryStore = create<StoryState>((set) => ({
       };
     }),
 
+  toggleCharacterInMatrix: (charId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        characters: state.project.characters.map((c) =>
+          c.id === charId ? { ...c, showInMatrix: !c.showInMatrix } : c,
+        ),
+      }),
+    })),
+
   updateCharacterCategory: (charId, key, value) =>
     set((state) => ({
       dirty: true,
@@ -325,16 +338,28 @@ export const useStoryStore = create<StoryState>((set) => ({
     })),
 
   deleteCharacter: (charId) =>
-    set((state) => ({
-      dirty: true,
-      project: touchProject({
-        ...state.project,
-        characters: state.project.characters.filter((c) => c.id !== charId),
-        rows: state.project.rows.map((r) =>
-          r.characterId === charId ? { ...r, characterId: undefined } : r,
-        ),
-      }),
-    })),
+    set((state) => {
+      const removedRowIds = new Set(
+        state.project.rows.filter((r) => r.characterId === charId).map((r) => r.id),
+      );
+      const nextBeats = { ...state.project.beats };
+      for (const key of Object.keys(nextBeats) as Array<keyof typeof nextBeats>) {
+        const rowId = key.split('__')[0];
+        if (removedRowIds.has(rowId)) {
+          delete nextBeats[key];
+        }
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          characters: state.project.characters.filter((c) => c.id !== charId),
+          rows: state.project.rows.filter((r) => r.characterId !== charId),
+          beats: nextBeats,
+        }),
+      };
+    }),
 
   linkRowToCharacter: (rowId, characterId) =>
     set((state) => ({
@@ -520,8 +545,16 @@ export const useStoryStore = create<StoryState>((set) => ({
       const target = state.project.rows.find((r) => r.id === rowId);
       if (!target) return state;
 
-      const sectionCount = state.project.rows.filter((r) => r.section === target.section).length;
-      if (sectionCount <= 1) return state;
+      if (target.section === 'character') {
+        // Only allow deleting split sub-rows (keep at least 1 row per character)
+        const sameCharCount = state.project.rows.filter(
+          (r) => r.section === 'character' && r.characterId === target.characterId,
+        ).length;
+        if (sameCharCount <= 1) return state;
+      } else {
+        const sectionCount = state.project.rows.filter((r) => r.section === target.section).length;
+        if (sectionCount <= 1) return state;
+      }
 
       const nextBeats = { ...state.project.beats };
       for (const key of Object.keys(nextBeats) as Array<keyof typeof nextBeats>) {
