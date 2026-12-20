@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, HelpCircle, Plus, Trash2, User } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  HelpCircle,
+  Plus,
+  Trash2,
+  User,
+} from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { CHARACTER_QUESTIONS, CharacterCategories } from '../types/story';
 
@@ -11,32 +20,52 @@ interface CharacterSheetEditorProps {
 const CATEGORY_GROUPS: Array<{
   dimension: string;
   description: string;
-  fields: Array<{ key: keyof CharacterCategories; label: string; placeholder: string }>;
+  fields: Array<{ key: keyof CharacterCategories; label: string; placeholder: string; rows?: number }>;
 }> = [
   {
-    dimension: '第1の次元：表向きの顔',
-    description: '周囲が最初に見て認識する表面的な特徴',
+    dimension: '第1の次元：現在の状態（外面）',
+    description: '周囲が最初に見て認識する現在の振る舞いと特徴',
     fields: [
       {
+        key: 'socialStance',
+        label: '1a. 社会との関わり方',
+        placeholder:
+          '社会的役割、対人スタンス（引っ込み思案か熱心か、リラックスしているか、積極性、内向的／外向的、友人関係：多い少ない・似た者同士・賢さの差）',
+        rows: 2,
+      },
+      {
         key: 'surface',
-        label: '1. 表向きの顔と性格（癖・習慣・外見）',
-        placeholder: '周囲にどう見えているか、どんな癖や振る舞いをするか',
+        label: '1b. 特徴・嗜好',
+        placeholder:
+          '尊敬する人物、言葉遣い、教養、趣味特技、癖・口癖、好き嫌い、得意苦手、スキル、雰囲気など',
+        rows: 2,
       },
     ],
   },
   {
     dimension: '第2の次元：裏の理由と葛藤',
-    description: '第1の次元がそう見える理由・内面の傷',
+    description: '内面の悪魔 → 内面と外面のギャップ → その原因となるバックストーリー',
     fields: [
       {
-        key: 'backstory',
-        label: '2. バックストーリー（今の人物を形成する過去）',
-        placeholder: '物語開始前に起きた出来事（本編で書くのは氷山の一角）',
+        key: 'innerDemon',
+        label: '2. 内面の悪魔との葛藤',
+        placeholder:
+          '固定観念およびそれに起因するもの（憤り、復讐心、自己評価と周囲評価のギャップ、世界観、倫理観、信念体系、心の傷、子供の頃の夢、秘密の有無〈誰も知らない活動や暮らし、過去の悪事〉）と決断や行動への影響',
+        rows: 3,
       },
       {
-        key: 'innerDemon',
-        label: '3. 内面の悪魔との葛藤（恐れ・欠点・思い込み）',
-        placeholder: '思考や選択を縛っているネガティブな側面・克服すべき課題',
+        key: 'innerOuterGap',
+        label: '3. 内面と外面のギャップ・葛藤',
+        placeholder:
+          '恐れ・欠点・思い込み・矛盾・意外な面、癖・習慣・特徴や選択。なぜその特徴が表に見えているか。何を表現しているか、あるいは隠しているか',
+        rows: 3,
+      },
+      {
+        key: 'backstory',
+        label: '4. バックストーリー',
+        placeholder:
+          '内面の悪魔が生じる原因、内面と外面のギャップの原因（例：人生で学んでいないこと、体験はしたものの拒否した、あるいは学ばなかったこと）',
+        rows: 3,
       },
     ],
   },
@@ -46,29 +75,33 @@ const CATEGORY_GROUPS: Array<{
     fields: [
       {
         key: 'worldview',
-        label: '4. 世界観・倫理観',
+        label: '5. 世界観・倫理観',
         placeholder: '何を正しい／許せないと考えるか',
+        rows: 2,
       },
       {
         key: 'goalAndMotive',
-        label: '5. ゴールと動機',
+        label: '6. ゴールと動機',
         placeholder: 'どんな代償を払ってでも得ようとするもの・その理由',
+        rows: 2,
       },
     ],
   },
   {
     dimension: '第3の次元：決断とアーク（変化）',
-    description: 'ピンチや転換点で現れる本質と成長',
+    description: 'ピンチや転換点で現れる本質と未来への成長',
     fields: [
       {
         key: 'actions',
-        label: '6. 決断・行動・態度（ピンチ時に見せる顔）',
+        label: '7. 決断・行動・態度（ピンチ時に見せる顔）',
         placeholder: '状況が大きく揺らいだ時に前面に出る選択や行動',
+        rows: 2,
       },
       {
         key: 'arc',
-        label: '7. 人物のアーク（学びと変化）',
+        label: '8. 人物のアーク（学びと変化）',
         placeholder: '物語を通じて何を学び、内面の悪魔をどう克服するか',
+        rows: 2,
       },
     ],
   },
@@ -89,7 +122,7 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
     deleteCharacter,
   } = useStoryStore();
 
-  const [showAllQuestions, setShowAllQuestions] = useState(false);
+  const [isQuestionsOpen, setIsQuestionsOpen] = useState(false);
 
   useEffect(() => {
     if (
@@ -107,11 +140,9 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
     onSelectCharacter(created.id);
   };
 
-  const visibleQuestions = showAllQuestions
-    ? CHARACTER_QUESTIONS
-    : CHARACTER_QUESTIONS.filter(
-        (q, idx) => idx < 5 || Boolean(selected?.questionAnswers[q.id]?.trim()),
-      );
+  const answeredQuestionCount = selected
+    ? CHARACTER_QUESTIONS.filter((q) => Boolean(selected.questionAnswers[q.id]?.trim())).length
+    : 0;
 
   return (
     <div className="flex flex-1 overflow-hidden bg-slate-100">
@@ -216,10 +247,18 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
           </div>
         ) : (
           <div className="mx-auto max-w-4xl space-y-6">
-            {/* Character Header Card */}
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            {/* Flow Hint */}
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-xs text-indigo-900">
+              設計の流れ：<span className="font-semibold">現在（外面・第1の次元）</span> →{' '}
+              <span className="font-semibold">内面とギャップ・原因（第2の次元）</span> →{' '}
+              <span className="font-semibold">価値観と動機</span> →{' '}
+              <span className="font-semibold">変化・アーク（第3の次元）</span>
+            </div>
+
+            {/* Character Header Card (First Column: Basic Profile) */}
+            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       キャラクター名
@@ -233,7 +272,7 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      役割（主人公 / 敵対者 / 相棒など）
+                      役割（主人公 / 敵対者など）
                     </label>
                     <input
                       type="text"
@@ -243,13 +282,43 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     />
                   </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      所属
+                    </label>
+                    <input
+                      type="text"
+                      value={selected.affiliation ?? ''}
+                      onChange={(e) =>
+                        updateCharacter(selected.id, { affiliation: e.target.value })
+                      }
+                      placeholder="例：おこめファーム出向"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      年齢
+                    </label>
+                    <input
+                      type="text"
+                      value={selected.age ?? ''}
+                      onChange={(e) => updateCharacter(selected.id, { age: e.target.value })}
+                      placeholder="例：24歳"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 pt-5">
                   <button
                     type="button"
                     onClick={() => {
-                      if (window.confirm(`「${selected.name}」を削除しますか？（マトリクス上のビートも削除されます）`)) {
+                      if (
+                        window.confirm(
+                          `「${selected.name}」を削除しますか？（マトリクス上のビートも削除されます）`,
+                        )
+                      ) {
                         deleteCharacter(selected.id);
                       }
                     }}
@@ -260,9 +329,20 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                   </button>
                 </div>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">容姿</label>
+                <textarea
+                  rows={2}
+                  value={selected.appearance ?? ''}
+                  onChange={(e) => updateCharacter(selected.id, { appearance: e.target.value })}
+                  placeholder="外見的特徴・服装・印象など"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+              </div>
             </section>
 
-            {/* 7 Categories / 3 Dimensions */}
+            {/* 3 Dimensions & Values/Motive */}
             <div className="space-y-4">
               {CATEGORY_GROUPS.map((group) => (
                 <section
@@ -280,8 +360,8 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                           {field.label}
                         </label>
                         <textarea
-                          rows={2}
-                          value={selected.categories[field.key]}
+                          rows={field.rows ?? 2}
+                          value={selected.categories[field.key] ?? ''}
                           onChange={(e) =>
                             updateCharacterCategory(selected.id, field.key, e.target.value)
                           }
@@ -295,49 +375,49 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
               ))}
             </div>
 
-            {/* Character Questions Checklist */}
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+            {/* Character Questions Checklist (Collapsed by default) */}
+            <section className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsQuestionsOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50"
+              >
                 <div className="flex items-center gap-2">
+                  {isQuestionsOpen ? (
+                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                  )}
                   <HelpCircle className="h-4 w-4 text-indigo-600" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">
-                      人物についての質問リスト
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      気になる問いに答えて人物の立体感を深めます
-                    </p>
-                  </div>
+                  <span className="text-sm font-bold text-slate-800">
+                    人物についての質問リスト（補助・詳細深掘り）
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAllQuestions((v) => !v)}
-                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {showAllQuestions
-                    ? '主要な質問のみ表示'
-                    : `すべての質問を表示（全${CHARACTER_QUESTIONS.length}問）`}
-                </button>
-              </div>
+                <span className="text-xs font-medium text-slate-500">
+                  回答済み {answeredQuestionCount} / {CHARACTER_QUESTIONS.length}
+                </span>
+              </button>
 
-              <div className="space-y-3">
-                {visibleQuestions.map((q) => (
-                  <div key={q.id}>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      {q.prompt}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={selected.questionAnswers[q.id] ?? ''}
-                      onChange={(e) =>
-                        setCharacterQuestionAnswer(selected.id, q.id, e.target.value)
-                      }
-                      placeholder="メモ・回答..."
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                    />
-                  </div>
-                ))}
-              </div>
+              {isQuestionsOpen && (
+                <div className="space-y-3 border-t border-slate-100 p-5">
+                  {CHARACTER_QUESTIONS.map((q) => (
+                    <div key={q.id}>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        {q.prompt}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={selected.questionAnswers[q.id] ?? ''}
+                        onChange={(e) =>
+                          setCharacterQuestionAnswer(selected.id, q.id, e.target.value)
+                        }
+                        placeholder="メモ・回答..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* Freeform Character Notes */}

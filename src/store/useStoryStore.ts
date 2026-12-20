@@ -27,11 +27,16 @@ function createEmptyCharacter(id: string, name: string, role = ''): CharacterPro
     id,
     name,
     role,
+    affiliation: '',
+    age: '',
+    appearance: '',
     showInMatrix: true,
     categories: {
+      socialStance: '',
       surface: '',
-      backstory: '',
       innerDemon: '',
+      innerOuterGap: '',
+      backstory: '',
       worldview: '',
       goalAndMotive: '',
       actions: '',
@@ -131,7 +136,7 @@ interface StoryState {
   addCharacter: (name?: string, alsoAddRow?: boolean) => CharacterProfile;
   updateCharacter: (
     charId: string,
-    patch: Partial<Pick<CharacterProfile, 'name' | 'role' | 'notes'>>,
+    patch: Partial<Pick<CharacterProfile, 'name' | 'role' | 'affiliation' | 'age' | 'appearance' | 'notes'>>,
   ) => void;
   moveCharacter: (charId: string, direction: 'up' | 'down') => void;
   toggleCharacterInMatrix: (charId: string) => void;

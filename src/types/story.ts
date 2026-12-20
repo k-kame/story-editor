@@ -143,9 +143,11 @@ export interface StorySkeleton {
 }
 
 export interface CharacterCategories {
+  socialStance: string;
   surface: string;
-  backstory: string;
   innerDemon: string;
+  innerOuterGap: string;
+  backstory: string;
   worldview: string;
   goalAndMotive: string;
   actions: string;
@@ -156,6 +158,9 @@ export interface CharacterProfile {
   id: string;
   name: string;
   role: string;
+  affiliation: string;
+  age: string;
+  appearance: string;
   showInMatrix: boolean;
   categories: CharacterCategories;
   questionAnswers: Record<string, string>;

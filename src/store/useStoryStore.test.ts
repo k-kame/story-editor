@@ -99,16 +99,29 @@ describe('useStoryStore', () => {
     const created = store.addCharacter('このか', true);
     expect(useStoryStore.getState().project.characters).toHaveLength(4);
 
-    store.updateCharacter(created.id, { name: 'このか（改）', role: '主人公', notes: '口調メモ' });
+    store.updateCharacter(created.id, {
+      name: 'このか（改）',
+      role: '主人公',
+      affiliation: 'おこめファーム',
+      age: '24',
+      appearance: '緑のパーカー',
+      notes: '口調メモ',
+    });
     const linkedRow = useStoryStore.getState().project.rows.find((r) => r.characterId === created.id);
     expect(linkedRow?.label).toBe('このか（改）');
-    expect(useStoryStore.getState().project.characters.find((c) => c.id === created.id)?.notes).toBe(
-      '口調メモ',
-    );
+    const charAfterProfile = useStoryStore.getState().project.characters.find((c) => c.id === created.id);
+    expect(charAfterProfile?.affiliation).toBe('おこめファーム');
+    expect(charAfterProfile?.age).toBe('24');
+    expect(charAfterProfile?.appearance).toBe('緑のパーカー');
+    expect(charAfterProfile?.notes).toBe('口調メモ');
 
+    store.updateCharacterCategory(created.id, 'socialStance', '誰とでも気軽に話す');
+    store.updateCharacterCategory(created.id, 'innerOuterGap', '明るさの裏に責任回避がある');
     store.updateCharacterCategory(created.id, 'innerDemon', '面倒事を避ける癖');
     store.setCharacterQuestionAnswer(created.id, 'q_wound', '過去の失敗');
     const updatedChar = useStoryStore.getState().project.characters.find((c) => c.id === created.id);
+    expect(updatedChar?.categories.socialStance).toBe('誰とでも気軽に話す');
+    expect(updatedChar?.categories.innerOuterGap).toBe('明るさの裏に責任回避がある');
     expect(updatedChar?.categories.innerDemon).toBe('面倒事を避ける癖');
     expect(updatedChar?.questionAnswers.q_wound).toBe('過去の失敗');
 
