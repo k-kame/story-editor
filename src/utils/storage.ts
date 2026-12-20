@@ -67,6 +67,7 @@ export function parseStoryProject(raw: string): StoryProject {
       arc: '',
     },
     questionAnswers: c.questionAnswers ?? {},
+    notes: c.notes ?? '',
   }));
 
   const charIdSet = new Set(normalizedCharacters.map((c) => c.id));
@@ -92,6 +93,7 @@ export function parseStoryProject(raw: string): StoryProject {
           arc: '',
         },
         questionAnswers: {},
+        notes: '',
       });
     }
     return { ...row, characterId: autoCharId };

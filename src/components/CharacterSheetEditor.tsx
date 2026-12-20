@@ -339,6 +339,23 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                 ))}
               </div>
             </section>
+
+            {/* Freeform Character Notes */}
+            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="mb-3 border-b border-slate-100 pb-2">
+                <h3 className="text-sm font-bold text-slate-800">自由メモ</h3>
+                <p className="text-xs text-slate-500">
+                  設定・口調・外見・思いついたアイデアなど、どの項目にも当てはまらないメモを残せます
+                </p>
+              </div>
+              <textarea
+                rows={4}
+                value={selected.notes ?? ''}
+                onChange={(e) => updateCharacter(selected.id, { notes: e.target.value })}
+                placeholder="自由メモ..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+            </section>
           </div>
         )}
       </main>

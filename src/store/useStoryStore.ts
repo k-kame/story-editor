@@ -38,6 +38,7 @@ function createEmptyCharacter(id: string, name: string, role = ''): CharacterPro
       arc: '',
     },
     questionAnswers: {},
+    notes: '',
   };
 }
 
@@ -128,7 +129,10 @@ interface StoryState {
 
   // Character operations (Step 2A)
   addCharacter: (name?: string, alsoAddRow?: boolean) => CharacterProfile;
-  updateCharacter: (charId: string, patch: Partial<Pick<CharacterProfile, 'name' | 'role'>>) => void;
+  updateCharacter: (
+    charId: string,
+    patch: Partial<Pick<CharacterProfile, 'name' | 'role' | 'notes'>>,
+  ) => void;
   moveCharacter: (charId: string, direction: 'up' | 'down') => void;
   toggleCharacterInMatrix: (charId: string) => void;
   updateCharacterCategory: (charId: string, key: keyof CharacterCategories, value: string) => void;

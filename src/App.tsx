@@ -162,13 +162,7 @@ export function App() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {statusMessage && (
-            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-xs text-white">
-              {statusMessage}
-            </span>
-          )}
-
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={handleNew}
@@ -273,6 +267,15 @@ export function App() {
             setActiveTab('characters');
           }}
         />
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-4 right-4 z-50 rounded-lg bg-slate-800 px-3.5 py-2 text-xs font-medium text-white shadow-lg"
+        >
+          {statusMessage}
+        </div>
       )}
     </div>
   );

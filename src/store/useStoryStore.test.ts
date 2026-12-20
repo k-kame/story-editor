@@ -99,9 +99,12 @@ describe('useStoryStore', () => {
     const created = store.addCharacter('このか', true);
     expect(useStoryStore.getState().project.characters).toHaveLength(4);
 
-    store.updateCharacter(created.id, { name: 'このか（改）', role: '主人公' });
+    store.updateCharacter(created.id, { name: 'このか（改）', role: '主人公', notes: '口調メモ' });
     const linkedRow = useStoryStore.getState().project.rows.find((r) => r.characterId === created.id);
     expect(linkedRow?.label).toBe('このか（改）');
+    expect(useStoryStore.getState().project.characters.find((c) => c.id === created.id)?.notes).toBe(
+      '口調メモ',
+    );
 
     store.updateCharacterCategory(created.id, 'innerDemon', '面倒事を避ける癖');
     store.setCharacterQuestionAnswer(created.id, 'q_wound', '過去の失敗');

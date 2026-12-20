@@ -159,6 +159,7 @@ export interface CharacterProfile {
   showInMatrix: boolean;
   categories: CharacterCategories;
   questionAnswers: Record<string, string>;
+  notes: string;
 }
 
 export interface CharacterQuestion {
