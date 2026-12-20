@@ -50,6 +50,10 @@ export function parseStoryProject(raw: string): StoryProject {
   ) {
     throw new Error('無効なストーリープロジェクトファイルです。');
   }
+  const rawConcept = data.coreElements?.concept as Partial<StoryProject['coreElements']['concept']> | undefined;
+  const rawTheme = data.coreElements?.theme as Partial<StoryProject['coreElements']['theme']> | undefined;
+  const rawSkeleton = data.coreElements?.skeleton as Partial<StoryProject['coreElements']['skeleton']> | undefined;
+
   return {
     version: data.version ?? '1.0',
     meta: {
@@ -57,10 +61,37 @@ export function parseStoryProject(raw: string): StoryProject {
       title: data.meta.title ?? '無題のストーリー',
       updatedAt: data.meta.updatedAt ?? new Date().toISOString(),
     },
-    coreElements: data.coreElements ?? {
-      concept: { whatIf: '', genre: '', notes: '' },
-      theme: { statement: '', notes: '' },
+    coreElements: {
+      concept: {
+        whatIf: rawConcept?.whatIf ?? '',
+        whatIfChain: Array.isArray(rawConcept?.whatIfChain) ? rawConcept.whatIfChain : [],
+        genre: rawConcept?.genre ?? '',
+        evaluations: {
+          originality: rawConcept?.evaluations?.originality ?? false,
+          freshTwist: rawConcept?.evaluations?.freshTwist ?? false,
+          settingReady: rawConcept?.evaluations?.settingReady ?? false,
+          compellingQuestion: rawConcept?.evaluations?.compellingQuestion ?? false,
+          drivesPlot: rawConcept?.evaluations?.drivesPlot ?? false,
+        },
+        turningPointWhatIfs: {
+          PP1: rawConcept?.turningPointWhatIfs?.PP1 ?? '',
+          MP: rawConcept?.turningPointWhatIfs?.MP ?? '',
+          PP2: rawConcept?.turningPointWhatIfs?.PP2 ?? '',
+        },
+        notes: rawConcept?.notes ?? '',
+      },
+      theme: {
+        statement: rawTheme?.statement ?? '',
+        arcConnection: rawTheme?.arcConnection ?? '',
+        notes: rawTheme?.notes ?? '',
+      },
+      skeleton: {
+        problem: rawSkeleton?.problem ?? '',
+        enemy: rawSkeleton?.enemy ?? '',
+        goal: rawSkeleton?.goal ?? '',
+      },
     },
+    characters: Array.isArray(data.characters) ? data.characters : [],
     rows: data.rows,
     columns: data.columns,
     beats: data.beats,

@@ -80,4 +80,52 @@ describe('useStoryStore', () => {
     expect(parsed.meta.title).toBe('テスト物語');
     expect(parsed.columns).toHaveLength(7);
   });
+
+  it('updates core elements (concept, theme, skeleton)', () => {
+    const store = useStoryStore.getState();
+    store.updateConcept({ whatIf: 'もし植物が動き出したら？', whatIfChain: ['人間と会話できたら？'] });
+    store.updateTheme({ statement: '共存の責任を引き受ける話' });
+    store.updateSkeleton({ problem: '主人公の出向', enemy: '思い込み', goal: '協力関係の構築' });
+
+    const { coreElements } = useStoryStore.getState().project;
+    expect(coreElements.concept.whatIf).toBe('もし植物が動き出したら？');
+    expect(coreElements.concept.whatIfChain).toEqual(['人間と会話できたら？']);
+    expect(coreElements.theme.statement).toBe('共存の責任を引き受ける話');
+    expect(coreElements.skeleton.enemy).toBe('思い込み');
+  });
+
+  it('manages characters, syncs linked row labels, and normalizes legacy JSON', () => {
+    const store = useStoryStore.getState();
+    const created = store.addCharacter('このか', true);
+    expect(useStoryStore.getState().project.characters).toHaveLength(4);
+
+    store.updateCharacter(created.id, { name: 'このか（改）', role: '主人公' });
+    const linkedRow = useStoryStore.getState().project.rows.find((r) => r.characterId === created.id);
+    expect(linkedRow?.label).toBe('このか（改）');
+
+    store.updateCharacterCategory(created.id, 'innerDemon', '面倒事を避ける癖');
+    store.setCharacterQuestionAnswer(created.id, 'q_wound', '過去の失敗');
+    const updatedChar = useStoryStore.getState().project.characters.find((c) => c.id === created.id);
+    expect(updatedChar?.categories.innerDemon).toBe('面倒事を避ける癖');
+    expect(updatedChar?.questionAnswers.q_wound).toBe('過去の失敗');
+
+    store.deleteCharacter(created.id);
+    expect(useStoryStore.getState().project.characters).toHaveLength(3);
+    expect(useStoryStore.getState().project.rows.find((r) => r.id === linkedRow?.id)?.characterId).toBeUndefined();
+
+    // Legacy Step 1 JSON normalization
+    const legacy = parseStoryProject(
+      JSON.stringify({
+        version: '1.0',
+        meta: { id: 'p1', title: '旧データ', updatedAt: '2026-12-19T00:00:00Z' },
+        coreElements: { concept: { whatIf: '旧WhatIf', genre: '', notes: '' }, theme: { statement: '', notes: '' } },
+        rows: [],
+        columns: [],
+        beats: {},
+      }),
+    );
+    expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
+    expect(legacy.coreElements.skeleton.problem).toBe('');
+    expect(legacy.characters).toEqual([]);
+  });
 });

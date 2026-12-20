@@ -1,11 +1,16 @@
 import { create } from 'zustand';
 import {
   BeatCard,
+  CharacterCategories,
+  CharacterProfile,
+  ConceptData,
   MatrixColumn,
   MatrixRow,
   PHASES,
   RowSection,
   StoryProject,
+  StorySkeleton,
+  ThemeData,
   makeCellKey,
 } from '../types/story';
 
@@ -16,13 +21,37 @@ function createId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function createEmptyCharacter(id: string, name: string, role = ''): CharacterProfile {
+  return {
+    id,
+    name,
+    role,
+    categories: {
+      surface: '',
+      backstory: '',
+      innerDemon: '',
+      worldview: '',
+      goalAndMotive: '',
+      actions: '',
+      arc: '',
+    },
+    questionAnswers: {},
+  };
+}
+
 export function createDefaultProject(): StoryProject {
   const now = new Date().toISOString();
 
+  const characters: CharacterProfile[] = [
+    createEmptyCharacter('char-1', 'キャラ1（主人公）', '主人公'),
+    createEmptyCharacter('char-2', 'キャラ2', ''),
+    createEmptyCharacter('char-3', 'キャラ3', ''),
+  ];
+
   const rows: MatrixRow[] = [
-    { id: 'row-char-1', section: 'character', label: 'キャラ1（主人公）' },
-    { id: 'row-char-2', section: 'character', label: 'キャラ2' },
-    { id: 'row-char-3', section: 'character', label: 'キャラ3' },
+    { id: 'row-char-1', section: 'character', characterId: 'char-1', label: 'キャラ1（主人公）' },
+    { id: 'row-char-2', section: 'character', characterId: 'char-2', label: 'キャラ2' },
+    { id: 'row-char-3', section: 'character', characterId: 'char-3', label: 'キャラ3' },
     { id: 'row-struct-1', section: 'structure', label: '障害' },
     { id: 'row-struct-2', section: 'structure', label: '(サブ)コンセプト' },
     { id: 'row-struct-3', section: 'structure', label: 'テーマ' },
@@ -43,9 +72,36 @@ export function createDefaultProject(): StoryProject {
       updatedAt: now,
     },
     coreElements: {
-      concept: { whatIf: '', genre: '', notes: '' },
-      theme: { statement: '', notes: '' },
+      concept: {
+        whatIf: '',
+        whatIfChain: [],
+        genre: '',
+        evaluations: {
+          originality: false,
+          freshTwist: false,
+          settingReady: false,
+          compellingQuestion: false,
+          drivesPlot: false,
+        },
+        turningPointWhatIfs: {
+          PP1: '',
+          MP: '',
+          PP2: '',
+        },
+        notes: '',
+      },
+      theme: {
+        statement: '',
+        arcConnection: '',
+        notes: '',
+      },
+      skeleton: {
+        problem: '',
+        enemy: '',
+        goal: '',
+      },
     },
+    characters,
     rows,
     columns,
     beats: {},
@@ -62,6 +118,19 @@ interface StoryState {
   resetProject: () => void;
   markSaved: () => void;
 
+  // Core elements operations (Step 2A)
+  updateConcept: (patch: Partial<ConceptData>) => void;
+  updateTheme: (patch: Partial<ThemeData>) => void;
+  updateSkeleton: (patch: Partial<StorySkeleton>) => void;
+
+  // Character operations (Step 2A)
+  addCharacter: (name?: string, alsoAddRow?: boolean) => CharacterProfile;
+  updateCharacter: (charId: string, patch: Partial<Pick<CharacterProfile, 'name' | 'role'>>) => void;
+  updateCharacterCategory: (charId: string, key: keyof CharacterCategories, value: string) => void;
+  setCharacterQuestionAnswer: (charId: string, questionId: string, answer: string) => void;
+  deleteCharacter: (charId: string) => void;
+  linkRowToCharacter: (rowId: string, characterId: string | undefined) => void;
+
   // Column operations (horizontal axis)
   insertColumn: (targetColId: string, position: 'before' | 'after') => void;
   updateColumn: (colId: string, patch: Partial<MatrixColumn>) => void;
@@ -69,7 +138,7 @@ interface StoryState {
   deleteColumn: (colId: string) => void;
 
   // Row operations (vertical axis)
-  addRow: (section: RowSection, label?: string) => void;
+  addRow: (section: RowSection, label?: string, characterId?: string) => void;
   insertRow: (targetRowId: string, position: 'above' | 'below', asSplit?: boolean) => void;
   updateRow: (rowId: string, patch: Partial<MatrixRow>) => void;
   moveRow: (rowId: string, direction: 'up' | 'down') => void;
@@ -125,6 +194,150 @@ export const useStoryStore = create<StoryState>((set) => ({
 
   markSaved: () => set({ dirty: false }),
 
+  updateConcept: (patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        coreElements: {
+          ...state.project.coreElements,
+          concept: { ...state.project.coreElements.concept, ...patch },
+        },
+      }),
+    })),
+
+  updateTheme: (patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        coreElements: {
+          ...state.project.coreElements,
+          theme: { ...state.project.coreElements.theme, ...patch },
+        },
+      }),
+    })),
+
+  updateSkeleton: (patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        coreElements: {
+          ...state.project.coreElements,
+          skeleton: { ...state.project.coreElements.skeleton, ...patch },
+        },
+      }),
+    })),
+
+  addCharacter: (name, alsoAddRow = false) => {
+    const id = createId('char');
+    let created: CharacterProfile | null = null;
+
+    set((state) => {
+      const charName = name ?? `キャラ${state.project.characters.length + 1}`;
+      created = createEmptyCharacter(id, charName);
+      const nextRows = [...state.project.rows];
+
+      if (alsoAddRow) {
+        const lastCharIdx = nextRows.reduce((acc, r, i) => (r.section === 'character' ? i : acc), -1);
+        nextRows.splice(lastCharIdx + 1, 0, {
+          id: createId('row'),
+          section: 'character',
+          characterId: id,
+          label: charName,
+        });
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          characters: [...state.project.characters, created],
+          rows: nextRows,
+        }),
+      };
+    });
+
+    return created!;
+  },
+
+  updateCharacter: (charId, patch) =>
+    set((state) => {
+      const prevChar = state.project.characters.find((c) => c.id === charId);
+      const nextChars = state.project.characters.map((c) =>
+        c.id === charId ? { ...c, ...patch } : c,
+      );
+
+      // Sync linked matrix row label if it still matches the previous character name
+      const nextRows =
+        patch.name !== undefined && prevChar
+          ? state.project.rows.map((r) =>
+              r.characterId === charId && r.label === prevChar.name
+                ? { ...r, label: patch.name! }
+                : r,
+            )
+          : state.project.rows;
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          characters: nextChars,
+          rows: nextRows,
+        }),
+      };
+    }),
+
+  updateCharacterCategory: (charId, key, value) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        characters: state.project.characters.map((c) =>
+          c.id === charId
+            ? { ...c, categories: { ...c.categories, [key]: value } }
+            : c,
+        ),
+      }),
+    })),
+
+  setCharacterQuestionAnswer: (charId, questionId, answer) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        characters: state.project.characters.map((c) =>
+          c.id === charId
+            ? { ...c, questionAnswers: { ...c.questionAnswers, [questionId]: answer } }
+            : c,
+        ),
+      }),
+    })),
+
+  deleteCharacter: (charId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        characters: state.project.characters.filter((c) => c.id !== charId),
+        rows: state.project.rows.map((r) =>
+          r.characterId === charId ? { ...r, characterId: undefined } : r,
+        ),
+      }),
+    })),
+
+  linkRowToCharacter: (rowId, characterId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        rows: state.project.rows.map((r) =>
+          r.id === rowId ? { ...r, characterId } : r,
+        ),
+      }),
+    })),
+
   insertColumn: (targetColId, position) =>
     set((state) => {
       const cols = [...state.project.columns];
@@ -169,7 +382,6 @@ export const useStoryStore = create<StoryState>((set) => ({
       const targetIdx = direction === 'left' ? idx - 1 : idx + 1;
       if (targetIdx < 0 || targetIdx >= cols.length) return state;
 
-      // Keep columns grouped within the same phase
       if (cols[targetIdx].phase !== cols[idx].phase) return state;
 
       const [removed] = cols.splice(idx, 1);
@@ -206,7 +418,7 @@ export const useStoryStore = create<StoryState>((set) => ({
       };
     }),
 
-  addRow: (section, label) =>
+  addRow: (section, label, characterId) =>
     set((state) => {
       const rows = [...state.project.rows];
       const sectionRows = rows.filter((r) => r.section === section);
@@ -218,6 +430,7 @@ export const useStoryStore = create<StoryState>((set) => ({
       const newRow: MatrixRow = {
         id: createId('row'),
         section,
+        ...(characterId ? { characterId } : {}),
         label: label ?? defaultLabel,
       };
 
@@ -245,6 +458,7 @@ export const useStoryStore = create<StoryState>((set) => ({
         ? {
             id: createId('row'),
             section: target.section,
+            ...(target.characterId ? { characterId: target.characterId } : {}),
             label: target.label,
             subLabel: '内面・アーク',
           }
@@ -281,7 +495,6 @@ export const useStoryStore = create<StoryState>((set) => ({
       const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
       if (targetIdx < 0 || targetIdx >= rows.length) return state;
 
-      // Keep rows within their own section (character vs structure)
       if (rows[targetIdx].section !== rows[idx].section) return state;
 
       const [removed] = rows.splice(idx, 1);

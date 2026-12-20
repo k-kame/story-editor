@@ -8,6 +8,7 @@ import {
   Plus,
   Rows2,
   Trash2,
+  User,
 } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import {
@@ -42,7 +43,11 @@ interface DragPayload {
   beatId: string;
 }
 
-export const MatrixEditor: React.FC = () => {
+interface MatrixEditorProps {
+  onOpenCharacter?: (characterId: string) => void;
+}
+
+export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) => {
   const {
     project,
     insertColumn,
@@ -157,6 +162,17 @@ export const MatrixEditor: React.FC = () => {
             ) : null}
 
             <div className="mt-1 flex flex-wrap items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              {row.characterId && onOpenCharacter && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCharacter(row.characterId!)}
+                  title="キャラクターシートを開く"
+                  className="inline-flex items-center gap-0.5 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100"
+                >
+                  <User className="h-3 w-3" />
+                  シート
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => insertRow(row.id, 'below', true)}

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, FilePlus2, FolderOpen, Save } from 'lucide-react';
+import { Download, FilePlus2, FolderOpen, LayoutGrid, Lightbulb, Save, Users } from 'lucide-react';
+import { CharacterSheetEditor } from './components/CharacterSheetEditor';
+import { CoreElementsEditor } from './components/CoreElementsEditor';
 import { MatrixEditor } from './components/MatrixEditor';
 import { useStoryStore } from './store/useStoryStore';
 import {
@@ -17,6 +19,8 @@ import {
 
 export function App() {
   const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
+  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix'>('matrix');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(() => getActiveFileName());
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -203,8 +207,64 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Matrix Area */}
-      <MatrixEditor />
+      {/* Tab Navigation */}
+      <nav className="flex items-center gap-1 border-b border-slate-300 bg-slate-50 px-4 pt-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab('core')}
+          className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === 'core'
+              ? 'border-slate-300 bg-white text-indigo-700'
+              : 'border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+          }`}
+        >
+          <Lightbulb className="h-3.5 w-3.5" />
+          1. コンセプト・テーマ・骨格
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('characters')}
+          className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === 'characters'
+              ? 'border-slate-300 bg-white text-indigo-700'
+              : 'border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+          }`}
+        >
+          <Users className="h-3.5 w-3.5" />
+          2. キャラクター設計（{project.characters.length}）
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('matrix')}
+          className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === 'matrix'
+              ? 'border-slate-300 bg-white text-indigo-700'
+              : 'border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+          }`}
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+          3. アウトライン・マトリクス
+        </button>
+      </nav>
+
+      {/* Main Content Area */}
+      {activeTab === 'core' && <CoreElementsEditor />}
+      {activeTab === 'characters' && (
+        <CharacterSheetEditor
+          selectedCharacterId={selectedCharacterId}
+          onSelectCharacter={setSelectedCharacterId}
+        />
+      )}
+      {activeTab === 'matrix' && (
+        <MatrixEditor
+          onOpenCharacter={(charId) => {
+            setSelectedCharacterId(charId);
+            setActiveTab('characters');
+          }}
+        />
+      )}
     </div>
   );
 }

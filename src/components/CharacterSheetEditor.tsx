@@ -1,0 +1,327 @@
+import React, { useEffect, useState } from 'react';
+import { HelpCircle, Link2, Plus, Trash2, User } from 'lucide-react';
+import { useStoryStore } from '../store/useStoryStore';
+import { CHARACTER_QUESTIONS, CharacterCategories } from '../types/story';
+
+interface CharacterSheetEditorProps {
+  selectedCharacterId: string | null;
+  onSelectCharacter: (id: string | null) => void;
+}
+
+const CATEGORY_GROUPS: Array<{
+  dimension: string;
+  description: string;
+  fields: Array<{ key: keyof CharacterCategories; label: string; placeholder: string }>;
+}> = [
+  {
+    dimension: '第1の次元：表向きの顔',
+    description: '周囲が最初に見て認識する表面的な特徴',
+    fields: [
+      {
+        key: 'surface',
+        label: '1. 表向きの顔と性格（癖・習慣・外見）',
+        placeholder: '周囲にどう見えているか、どんな癖や振る舞いをするか',
+      },
+    ],
+  },
+  {
+    dimension: '第2の次元：裏の理由と葛藤',
+    description: '第1の次元がそう見える理由・内面の傷',
+    fields: [
+      {
+        key: 'backstory',
+        label: '2. バックストーリー（今の人物を形成する過去）',
+        placeholder: '物語開始前に起きた出来事（本編で書くのは氷山の一角）',
+      },
+      {
+        key: 'innerDemon',
+        label: '3. 内面の悪魔との葛藤（恐れ・欠点・思い込み）',
+        placeholder: '思考や選択を縛っているネガティブな側面・克服すべき課題',
+      },
+    ],
+  },
+  {
+    dimension: '価値観と動機',
+    description: '人物の判断基準と行動の原動力',
+    fields: [
+      {
+        key: 'worldview',
+        label: '4. 世界観・倫理観',
+        placeholder: '何を正しい／許せないと考えるか',
+      },
+      {
+        key: 'goalAndMotive',
+        label: '5. ゴールと動機',
+        placeholder: 'どんな代償を払ってでも得ようとするもの・その理由',
+      },
+    ],
+  },
+  {
+    dimension: '第3の次元：決断とアーク（変化）',
+    description: 'ピンチや転換点で現れる本質と成長',
+    fields: [
+      {
+        key: 'actions',
+        label: '6. 決断・行動・態度（ピンチ時に見せる顔）',
+        placeholder: '状況が大きく揺らいだ時に前面に出る選択や行動',
+      },
+      {
+        key: 'arc',
+        label: '7. 人物のアーク（学びと変化）',
+        placeholder: '物語を通じて何を学び、内面の悪魔をどう克服するか',
+      },
+    ],
+  },
+];
+
+export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
+  selectedCharacterId,
+  onSelectCharacter,
+}) => {
+  const {
+    project,
+    addCharacter,
+    updateCharacter,
+    updateCharacterCategory,
+    setCharacterQuestionAnswer,
+    deleteCharacter,
+    addRow,
+  } = useStoryStore();
+
+  const [showAllQuestions, setShowAllQuestions] = useState(false);
+
+  useEffect(() => {
+    if (
+      project.characters.length > 0 &&
+      (!selectedCharacterId || !project.characters.some((c) => c.id === selectedCharacterId))
+    ) {
+      onSelectCharacter(project.characters[0].id);
+    }
+  }, [project.characters, selectedCharacterId, onSelectCharacter]);
+
+  const selected = project.characters.find((c) => c.id === selectedCharacterId) ?? null;
+
+  const handleAddCharacter = () => {
+    const created = addCharacter(undefined, true);
+    onSelectCharacter(created.id);
+  };
+
+  const isLinkedToMatrix = (charId: string) =>
+    project.rows.some((r) => r.section === 'character' && r.characterId === charId);
+
+  const visibleQuestions = showAllQuestions
+    ? CHARACTER_QUESTIONS
+    : CHARACTER_QUESTIONS.filter(
+        (q, idx) => idx < 5 || Boolean(selected?.questionAnswers[q.id]?.trim()),
+      );
+
+  return (
+    <div className="flex flex-1 overflow-hidden bg-slate-100">
+      {/* Left Sidebar: Character List */}
+      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            登場人物一覧（{project.characters.length}）
+          </h2>
+          <button
+            type="button"
+            onClick={handleAddCharacter}
+            className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            追加
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {project.characters.length === 0 ? (
+            <p className="p-3 text-xs text-slate-500">
+              「追加」からキャラクターを作成してください。
+            </p>
+          ) : (
+            project.characters.map((char) => {
+              const isSelected = char.id === selected?.id;
+              return (
+                <button
+                  key={char.id}
+                  type="button"
+                  onClick={() => onSelectCharacter(char.id)}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition ${
+                    isSelected
+                      ? 'bg-indigo-50 text-indigo-900 ring-1 ring-indigo-200'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {char.name || '（無題のキャラ）'}
+                    </p>
+                    {char.role && (
+                      <p className="truncate text-[11px] text-slate-500">{char.role}</p>
+                    )}
+                  </div>
+                  {isLinkedToMatrix(char.id) && (
+                    <span
+                      title="マトリクス行と連携中"
+                      className="ml-2 shrink-0 text-indigo-400"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content: Selected Character Sheet */}
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {!selected ? (
+          <div className="mx-auto max-w-2xl rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+            <User className="mx-auto mb-2 h-8 w-8 text-slate-400" />
+            <p className="text-sm font-medium text-slate-600">
+              左のリストからキャラクターを選択するか、新しく追加してください。
+            </p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-4xl space-y-6">
+            {/* Character Header Card */}
+            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      キャラクター名
+                    </label>
+                    <input
+                      type="text"
+                      value={selected.name}
+                      onChange={(e) => updateCharacter(selected.id, { name: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      役割（主人公 / 敵対者 / 相棒など）
+                    </label>
+                    <input
+                      type="text"
+                      value={selected.role}
+                      onChange={(e) => updateCharacter(selected.id, { role: e.target.value })}
+                      placeholder="例：主人公"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-5">
+                  {!isLinkedToMatrix(selected.id) && (
+                    <button
+                      type="button"
+                      onClick={() => addRow('character', selected.name, selected.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      マトリクスに行を追加
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`「${selected.name}」を削除しますか？`)) {
+                        deleteCharacter(selected.id);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    削除
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* 7 Categories / 3 Dimensions */}
+            <div className="space-y-4">
+              {CATEGORY_GROUPS.map((group) => (
+                <section
+                  key={group.dimension}
+                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+                >
+                  <div className="mb-3 border-b border-slate-100 pb-2">
+                    <h3 className="text-sm font-bold text-slate-800">{group.dimension}</h3>
+                    <p className="text-xs text-slate-500">{group.description}</p>
+                  </div>
+                  <div className="space-y-3">
+                    {group.fields.map((field) => (
+                      <div key={field.key}>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          {field.label}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={selected.categories[field.key]}
+                          onChange={(e) =>
+                            updateCharacterCategory(selected.id, field.key, e.target.value)
+                          }
+                          placeholder={field.placeholder}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            {/* Character Questions Checklist */}
+            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4 text-indigo-600" />
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-800">
+                      人物についての質問リスト
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      気になる問いに答えて人物の立体感を深めます
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllQuestions((v) => !v)}
+                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  {showAllQuestions
+                    ? '主要な質問のみ表示'
+                    : `すべての質問を表示（全${CHARACTER_QUESTIONS.length}問）`}
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {visibleQuestions.map((q) => (
+                  <div key={q.id}>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {q.prompt}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={selected.questionAnswers[q.id] ?? ''}
+                      onChange={(e) =>
+                        setCharacterQuestionAnswer(selected.id, q.id, e.target.value)
+                      }
+                      placeholder="メモ・回答..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};

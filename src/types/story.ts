@@ -69,6 +69,7 @@ export type RowSection = 'character' | 'structure';
 export interface MatrixRow {
   id: string;
   section: RowSection;
+  characterId?: string;
   label: string;
   subLabel?: string;
   color?: string;
@@ -108,6 +109,77 @@ export function makeCellKey(rowId: string, colId: string): CellKey {
   return `${rowId}__${colId}`;
 }
 
+export interface ConceptEvaluations {
+  originality: boolean;
+  freshTwist: boolean;
+  settingReady: boolean;
+  compellingQuestion: boolean;
+  drivesPlot: boolean;
+}
+
+export interface ConceptData {
+  whatIf: string;
+  whatIfChain: string[];
+  genre: string;
+  evaluations: ConceptEvaluations;
+  turningPointWhatIfs: {
+    PP1: string;
+    MP: string;
+    PP2: string;
+  };
+  notes: string;
+}
+
+export interface ThemeData {
+  statement: string;
+  arcConnection: string;
+  notes: string;
+}
+
+export interface StorySkeleton {
+  problem: string;
+  enemy: string;
+  goal: string;
+}
+
+export interface CharacterCategories {
+  surface: string;
+  backstory: string;
+  innerDemon: string;
+  worldview: string;
+  goalAndMotive: string;
+  actions: string;
+  arc: string;
+}
+
+export interface CharacterProfile {
+  id: string;
+  name: string;
+  role: string;
+  categories: CharacterCategories;
+  questionAnswers: Record<string, string>;
+}
+
+export interface CharacterQuestion {
+  id: string;
+  prompt: string;
+}
+
+export const CHARACTER_QUESTIONS: CharacterQuestion[] = [
+  { id: 'q_backstory', prompt: 'どんなバックストーリー・過去の経験が現在の思考や行動に影響を与えているか？' },
+  { id: 'q_demon', prompt: '内面の悪魔は何か？対立した時、決断や行動にどう影響するか？' },
+  { id: 'q_resentment', prompt: '何に憤り、何に対して復讐心や反発が燃えるか？' },
+  { id: 'q_self_gap', prompt: '自己評価と周囲の評価との間にどんなギャップがあるか？' },
+  { id: 'q_unlearned', prompt: 'まだ人生で学んでいないこと、または体験したが学びを拒否したことは何か？' },
+  { id: 'q_social', prompt: '社交能力や周囲との関係（友達・パートナー・親友）はどうか？' },
+  { id: 'q_secret_desire', prompt: '最も秘密にしている望み・秘密の活動や暮らしは何か？' },
+  { id: 'q_worst_act', prompt: 'これまでにした最悪のことは何か？' },
+  { id: 'q_contradiction', prompt: '最も意外な面、あるいは最も矛盾している面は何か？' },
+  { id: 'q_wound', prompt: '人生に影響を与える心の傷（トラウマ）は何か？' },
+  { id: 'q_pressure', prompt: 'プレッシャーに対してどれぐらい強いか？いつやる気を失うか？' },
+  { id: 'q_arc_end', prompt: '物語の中でどのようにアーク（変化）し、学んだことを結末にどう生かすか？' },
+];
+
 export interface StoryProject {
   version: string;
   meta: {
@@ -116,16 +188,11 @@ export interface StoryProject {
     updatedAt: string;
   };
   coreElements: {
-    concept: {
-      whatIf: string;
-      genre: string;
-      notes: string;
-    };
-    theme: {
-      statement: string;
-      notes: string;
-    };
+    concept: ConceptData;
+    theme: ThemeData;
+    skeleton: StorySkeleton;
   };
+  characters: CharacterProfile[];
   rows: MatrixRow[];
   columns: MatrixColumn[];
   beats: Record<CellKey, BeatCard[]>;
