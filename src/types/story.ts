@@ -197,4 +197,5 @@ export interface StoryProject {
   columns: MatrixColumn[];
   beats: Record<CellKey, BeatCard[]>;
   unplacedBeats: BeatCard[];
+  checklistChecks: Record<string, boolean>;
 }

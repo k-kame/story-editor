@@ -106,6 +106,7 @@ export function createDefaultProject(): StoryProject {
     columns,
     beats: {},
     unplacedBeats: [],
+    checklistChecks: {},
   };
 }
 
@@ -155,6 +156,14 @@ interface StoryState {
     toRowId: string,
     toColId: string,
   ) => void;
+
+  // Unplaced beat dock & checklist operations (Step 2B)
+  addUnplacedBeat: (beat?: Partial<BeatCard>) => BeatCard;
+  updateUnplacedBeat: (beatId: string, patch: Partial<BeatCard>) => void;
+  deleteUnplacedBeat: (beatId: string) => void;
+  placeBeatFromDock: (beatId: string, toRowId: string, toColId: string) => void;
+  unplaceBeatToDock: (fromRowId: string, fromColId: string, beatId: string) => void;
+  toggleChecklistItem: (itemId: string) => void;
 }
 
 function touchProject(project: StoryProject): StoryProject {
@@ -625,4 +634,102 @@ export const useStoryStore = create<StoryState>((set) => ({
         }),
       };
     }),
+
+  addUnplacedBeat: (beat) => {
+    const newBeat: BeatCard = {
+      id: createId('beat'),
+      title: beat?.title ?? 'アイデアビート',
+      role: beat?.role ?? 'other',
+      progressInfo: beat?.progressInfo ?? '',
+      endingQuestion: beat?.endingQuestion ?? '',
+      body: beat?.body ?? '',
+      tags: beat?.tags ?? [],
+    };
+
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        unplacedBeats: [...state.project.unplacedBeats, newBeat],
+      }),
+    }));
+
+    return newBeat;
+  },
+
+  updateUnplacedBeat: (beatId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        unplacedBeats: state.project.unplacedBeats.map((b) =>
+          b.id === beatId ? { ...b, ...patch } : b,
+        ),
+      }),
+    })),
+
+  deleteUnplacedBeat: (beatId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        unplacedBeats: state.project.unplacedBeats.filter((b) => b.id !== beatId),
+      }),
+    })),
+
+  placeBeatFromDock: (beatId, toRowId, toColId) =>
+    set((state) => {
+      const target = state.project.unplacedBeats.find((b) => b.id === beatId);
+      if (!target) return state;
+
+      const toKey = makeCellKey(toRowId, toColId);
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          unplacedBeats: state.project.unplacedBeats.filter((b) => b.id !== beatId),
+          beats: {
+            ...state.project.beats,
+            [toKey]: [...(state.project.beats[toKey] ?? []), target],
+          },
+        }),
+      };
+    }),
+
+  unplaceBeatToDock: (fromRowId, fromColId, beatId) =>
+    set((state) => {
+      const fromKey = makeCellKey(fromRowId, fromColId);
+      const fromList = state.project.beats[fromKey] ?? [];
+      const target = fromList.find((b) => b.id === beatId);
+      if (!target) return state;
+
+      const nextBeats = { ...state.project.beats };
+      const remaining = fromList.filter((b) => b.id !== beatId);
+      if (remaining.length === 0) {
+        delete nextBeats[fromKey];
+      } else {
+        nextBeats[fromKey] = remaining;
+      }
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: nextBeats,
+          unplacedBeats: [...state.project.unplacedBeats, target],
+        }),
+      };
+    }),
+
+  toggleChecklistItem: (itemId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        checklistChecks: {
+          ...state.project.checklistChecks,
+          [itemId]: !state.project.checklistChecks[itemId],
+        },
+      }),
+    })),
 }));

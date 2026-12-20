@@ -96,6 +96,8 @@ export function parseStoryProject(raw: string): StoryProject {
     columns: data.columns,
     beats: data.beats,
     unplacedBeats: Array.isArray(data.unplacedBeats) ? data.unplacedBeats : [],
+    checklistChecks:
+      data.checklistChecks && typeof data.checklistChecks === 'object' ? data.checklistChecks : {},
   };
 }
 

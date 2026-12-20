@@ -127,5 +127,37 @@ describe('useStoryStore', () => {
     expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
     expect(legacy.coreElements.skeleton.problem).toBe('');
     expect(legacy.characters).toEqual([]);
+    expect(legacy.checklistChecks).toEqual({});
+  });
+
+  it('manages unplaced beats dock and checklist state', () => {
+    const store = useStoryStore.getState();
+    const row1 = store.project.rows[0].id;
+    const col1 = store.project.columns[0].id;
+
+    const dockBeat = store.addUnplacedBeat({ title: '思いついたシーン', role: 'setup' });
+    expect(useStoryStore.getState().project.unplacedBeats).toHaveLength(1);
+
+    store.updateUnplacedBeat(dockBeat.id, { progressInfo: '伏線情報' });
+    expect(useStoryStore.getState().project.unplacedBeats[0].progressInfo).toBe('伏線情報');
+
+    // Place from dock to matrix
+    store.placeBeatFromDock(dockBeat.id, row1, col1);
+    expect(useStoryStore.getState().project.unplacedBeats).toHaveLength(0);
+    expect(useStoryStore.getState().project.beats[makeCellKey(row1, col1)]).toHaveLength(1);
+
+    // Unplace back to dock
+    store.unplaceBeatToDock(row1, col1, dockBeat.id);
+    expect(useStoryStore.getState().project.unplacedBeats).toHaveLength(1);
+    expect(useStoryStore.getState().project.beats[makeCellKey(row1, col1)]).toBeUndefined();
+
+    store.deleteUnplacedBeat(dockBeat.id);
+    expect(useStoryStore.getState().project.unplacedBeats).toHaveLength(0);
+
+    // Toggle checklist item
+    store.toggleChecklistItem('p1_hook');
+    expect(useStoryStore.getState().project.checklistChecks.p1_hook).toBe(true);
+    store.toggleChecklistItem('p1_hook');
+    expect(useStoryStore.getState().project.checklistChecks.p1_hook).toBe(false);
   });
 });

@@ -4,9 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookOpen,
   Columns2,
   Plus,
   Rows2,
+  Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
@@ -22,6 +24,8 @@ import {
   makeCellKey,
 } from '../types/story';
 import { BeatModal } from './BeatModal';
+import { MethodGuidePanel } from './MethodGuidePanel';
+import { UnplacedBeatsDock } from './UnplacedBeatsDock';
 
 const ROLE_BADGE_STYLES: Record<BeatRole, string> = {
   setup: 'bg-sky-100 text-sky-800 border-sky-200',
@@ -38,8 +42,9 @@ interface EditingBeatTarget {
 }
 
 interface DragPayload {
-  fromRowId: string;
-  fromColId: string;
+  source?: 'matrix' | 'dock';
+  fromRowId?: string;
+  fromColId?: string;
   beatId: string;
 }
 
@@ -63,10 +68,13 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
     updateBeat,
     deleteBeat,
     moveBeat,
+    placeBeatFromDock,
   } = useStoryStore();
 
   const [editingBeat, setEditingBeat] = useState<EditingBeatTarget | null>(null);
   const [dragOverCell, setDragOverCell] = useState<string | null>(null);
+  const [showDock, setShowDock] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const characterRows = useMemo(
     () => project.rows.filter((r) => r.section === 'character'),
@@ -108,7 +116,7 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
     fromColId: string,
     beatId: string,
   ) => {
-    const payload: DragPayload = { fromRowId, fromColId, beatId };
+    const payload: DragPayload = { source: 'matrix', fromRowId, fromColId, beatId };
     e.dataTransfer.setData('application/json', JSON.stringify(payload));
     e.dataTransfer.effectAllowed = 'move';
   };
@@ -120,7 +128,9 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
     if (!raw) return;
     try {
       const payload = JSON.parse(raw) as DragPayload;
-      if (payload.fromRowId && payload.fromColId && payload.beatId) {
+      if (payload.source === 'dock' && payload.beatId) {
+        placeBeatFromDock(payload.beatId, toRowId, toColId);
+      } else if (payload.fromRowId && payload.fromColId && payload.beatId) {
         moveBeat(payload.fromRowId, payload.fromColId, payload.beatId, toRowId, toColId);
       }
     } catch {
@@ -301,8 +311,43 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
     project.columns.find((c) => c.id === editingBeat?.colId)?.label ?? '';
 
   return (
-    <div className="relative flex-1 overflow-auto bg-slate-100">
-      <table className="border-collapse text-sm">
+    <div className="flex flex-1 flex-col overflow-hidden bg-slate-100">
+      {/* Matrix Sub-Toolbar */}
+      <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-1.5">
+        <p className="text-[11px] text-slate-500">
+          セルをクリックしてビートを追加・編集、ドラッグで移動できます
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowDock((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+              showDock
+                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            未配置ビート（{project.unplacedBeats.length}）
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowGuide((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+              showGuide
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+            構成・シーンガイド
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-1 overflow-hidden">
+        <div className="relative flex-1 overflow-auto bg-slate-100">
+          <table className="border-collapse text-sm">
         {/* Tier 1 & Tier 2 Sticky Column Headers */}
         <thead className="sticky top-0 z-20 shadow-xs">
           {/* Tier 1: Phase Group Headers */}
@@ -507,6 +552,11 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
           </tr>
         </tbody>
       </table>
+        </div>
+
+        {showDock && <UnplacedBeatsDock onClose={() => setShowDock(false)} />}
+        {showGuide && <MethodGuidePanel onClose={() => setShowGuide(false)} />}
+      </div>
 
       {editingBeat && (
         <BeatModal
