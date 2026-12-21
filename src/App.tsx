@@ -1,8 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, FilePlus2, FolderOpen, LayoutGrid, Lightbulb, Save, Users } from 'lucide-react';
+import {
+  CalendarClock,
+  Download,
+  FilePlus2,
+  FolderOpen,
+  LayoutGrid,
+  Lightbulb,
+  Save,
+  Users,
+} from 'lucide-react';
 import { CharacterSheetEditor } from './components/CharacterSheetEditor';
 import { CoreElementsEditor } from './components/CoreElementsEditor';
 import { MatrixEditor } from './components/MatrixEditor';
+import { TimelineEditor } from './components/TimelineEditor';
 import { useStoryStore } from './store/useStoryStore';
 import {
   clearActiveFileHandle,
@@ -20,10 +30,12 @@ const ACTIVE_TAB_KEY = 'story-editor:activeTab:v1';
 
 export function App() {
   const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
-  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix'>(() => {
+  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix' | 'timeline'>(() => {
     try {
       const saved = localStorage.getItem(ACTIVE_TAB_KEY);
-      if (saved === 'core' || saved === 'characters' || saved === 'matrix') return saved;
+      if (saved === 'core' || saved === 'characters' || saved === 'matrix' || saved === 'timeline') {
+        return saved;
+      }
     } catch {
       // Ignore storage errors
     }
@@ -250,6 +262,19 @@ export function App() {
           <LayoutGrid className="h-3.5 w-3.5" />
           3. アウトライン・マトリクス
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('timeline')}
+          className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === 'timeline'
+              ? 'border-slate-300 bg-white text-indigo-700'
+              : 'border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+          }`}
+        >
+          <CalendarClock className="h-3.5 w-3.5" />
+          4. 年表
+        </button>
       </nav>
 
       {/* Main Content Area */}
@@ -268,6 +293,7 @@ export function App() {
           }}
         />
       )}
+      {activeTab === 'timeline' && <TimelineEditor />}
 
       {statusMessage && (
         <div

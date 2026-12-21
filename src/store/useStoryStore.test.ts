@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultProject, useStoryStore } from './useStoryStore';
 import { makeCellKey } from '../types/story';
 import { parseStoryProject, serializeStoryProject } from '../utils/storage';
+import { minutesToPoint, pointToMinutes } from '../utils/timelineMath';
 
 describe('useStoryStore', () => {
   beforeEach(() => {
@@ -195,5 +196,31 @@ describe('useStoryStore', () => {
     expect(useStoryStore.getState().project.checklistChecks.p1_hook).toBe(true);
     store.toggleChecklistItem('p1_hook');
     expect(useStoryStore.getState().project.checklistChecks.p1_hook).toBe(false);
+  });
+
+  it('manages timeline tracks, events, and arbitrary-year math', () => {
+    const store = useStoryStore.getState();
+    store.updateTimelineSettings({ eraLabel: '帝国暦', baseYear: 0 });
+    const track = store.addTimelineTrack('組織A');
+    expect(useStoryStore.getState().project.timeline.tracks).toHaveLength(3);
+
+    const ev = store.addTimelineEvent({
+      trackId: track.id,
+      title: '建国',
+      description: '紀元イベント',
+      start: { year: 0, month: 1, day: 1, hour: 9, minute: 30 },
+      end: { year: 10, month: 6, day: 15, hour: 12, minute: 0 },
+    });
+    expect(useStoryStore.getState().project.timeline.events).toHaveLength(1);
+
+    store.updateTimelineEvent(ev.id, { title: '帝国建国' });
+    expect(useStoryStore.getState().project.timeline.events[0].title).toBe('帝国建国');
+
+    store.deleteTimelineTrack(track.id);
+    expect(useStoryStore.getState().project.timeline.events).toHaveLength(0);
+
+    // Round-trip arbitrary year (including year 0 and negative year)
+    const pt = { year: -50, month: 3, day: 15, hour: 14, minute: 30 };
+    expect(minutesToPoint(pointToMinutes(pt))).toEqual(pt);
   });
 });

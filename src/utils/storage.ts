@@ -153,6 +153,18 @@ export function parseStoryProject(raw: string): StoryProject {
     unplacedBeats: Array.isArray(data.unplacedBeats) ? data.unplacedBeats : [],
     checklistChecks:
       data.checklistChecks && typeof data.checklistChecks === 'object' ? data.checklistChecks : {},
+    timeline: {
+      eraLabel: data.timeline?.eraLabel ?? '西暦',
+      baseYear: typeof data.timeline?.baseYear === 'number' ? data.timeline.baseYear : 2026,
+      tracks:
+        Array.isArray(data.timeline?.tracks) && data.timeline.tracks.length > 0
+          ? data.timeline.tracks
+          : [
+              { id: 'tl-track-1', label: '全体の出来事' },
+              { id: 'tl-track-2', label: '主人公' },
+            ],
+      events: Array.isArray(data.timeline?.events) ? data.timeline.events : [],
+    },
   };
 }
 

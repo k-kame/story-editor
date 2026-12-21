@@ -11,6 +11,9 @@ import {
   StoryProject,
   StorySkeleton,
   ThemeData,
+  TimelineData,
+  TimelineEvent,
+  TimelineTrack,
   makeCellKey,
 } from '../types/story';
 import { loadAutosave } from '../utils/storage';
@@ -115,6 +118,15 @@ export function createDefaultProject(): StoryProject {
     beats: {},
     unplacedBeats: [],
     checklistChecks: {},
+    timeline: {
+      eraLabel: '西暦',
+      baseYear: 2026,
+      tracks: [
+        { id: 'tl-track-1', label: '全体の出来事' },
+        { id: 'tl-track-2', label: '主人公' },
+      ],
+      events: [],
+    },
   };
 }
 
@@ -177,6 +189,16 @@ interface StoryState {
   placeBeatFromDock: (beatId: string, toRowId: string, toColId: string) => void;
   unplaceBeatToDock: (fromRowId: string, fromColId: string, beatId: string) => void;
   toggleChecklistItem: (itemId: string) => void;
+
+  // Timeline operations
+  updateTimelineSettings: (patch: Partial<Pick<TimelineData, 'eraLabel' | 'baseYear'>>) => void;
+  addTimelineTrack: (label?: string) => TimelineTrack;
+  updateTimelineTrack: (trackId: string, patch: Partial<TimelineTrack>) => void;
+  moveTimelineTrack: (trackId: string, direction: 'up' | 'down') => void;
+  deleteTimelineTrack: (trackId: string) => void;
+  addTimelineEvent: (event: Omit<TimelineEvent, 'id'>) => TimelineEvent;
+  updateTimelineEvent: (eventId: string, patch: Partial<TimelineEvent>) => void;
+  deleteTimelineEvent: (eventId: string) => void;
 }
 
 function touchProject(project: StoryProject): StoryProject {
@@ -819,6 +841,132 @@ export const useStoryStore = create<StoryState>((set) => ({
         checklistChecks: {
           ...state.project.checklistChecks,
           [itemId]: !state.project.checklistChecks[itemId],
+        },
+      }),
+    })),
+
+  updateTimelineSettings: (patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        timeline: {
+          ...state.project.timeline,
+          ...patch,
+        },
+      }),
+    })),
+
+  addTimelineTrack: (label) => {
+    const id = createId('tl-track');
+    let created: TimelineTrack | null = null;
+    set((state) => {
+      created = {
+        id,
+        label: label ?? `項目${state.project.timeline.tracks.length + 1}`,
+      };
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          timeline: {
+            ...state.project.timeline,
+            tracks: [...state.project.timeline.tracks, created],
+          },
+        }),
+      };
+    });
+    return created!;
+  },
+
+  updateTimelineTrack: (trackId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        timeline: {
+          ...state.project.timeline,
+          tracks: state.project.timeline.tracks.map((t) =>
+            t.id === trackId ? { ...t, ...patch } : t,
+          ),
+        },
+      }),
+    })),
+
+  moveTimelineTrack: (trackId, direction) =>
+    set((state) => {
+      const tracks = [...state.project.timeline.tracks];
+      const idx = tracks.findIndex((t) => t.id === trackId);
+      if (idx === -1) return state;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= tracks.length) return state;
+      const [removed] = tracks.splice(idx, 1);
+      tracks.splice(targetIdx, 0, removed);
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          timeline: { ...state.project.timeline, tracks },
+        }),
+      };
+    }),
+
+  deleteTimelineTrack: (trackId) =>
+    set((state) => {
+      if (state.project.timeline.tracks.length <= 1) return state;
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          timeline: {
+            ...state.project.timeline,
+            tracks: state.project.timeline.tracks.filter((t) => t.id !== trackId),
+            events: state.project.timeline.events.filter((e) => e.trackId !== trackId),
+          },
+        }),
+      };
+    }),
+
+  addTimelineEvent: (event) => {
+    const created: TimelineEvent = {
+      ...event,
+      id: createId('tl-ev'),
+    };
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        timeline: {
+          ...state.project.timeline,
+          events: [...state.project.timeline.events, created],
+        },
+      }),
+    }));
+    return created;
+  },
+
+  updateTimelineEvent: (eventId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        timeline: {
+          ...state.project.timeline,
+          events: state.project.timeline.events.map((e) =>
+            e.id === eventId ? { ...e, ...patch } : e,
+          ),
+        },
+      }),
+    })),
+
+  deleteTimelineEvent: (eventId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        timeline: {
+          ...state.project.timeline,
+          events: state.project.timeline.events.filter((e) => e.id !== eventId),
         },
       }),
     })),

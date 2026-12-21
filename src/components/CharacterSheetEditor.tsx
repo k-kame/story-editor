@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { CHARACTER_QUESTIONS, CharacterCategories } from '../types/story';
+import { MarkdownField } from './MarkdownField';
 
 interface CharacterSheetEditorProps {
   selectedCharacterId: string | null;
@@ -331,13 +332,14 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">容姿</label>
-                <textarea
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  容姿・性格
+                </label>
+                <MarkdownField
                   rows={2}
                   value={selected.appearance ?? ''}
-                  onChange={(e) => updateCharacter(selected.id, { appearance: e.target.value })}
-                  placeholder="外見的特徴・服装・印象など"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  onChange={(val) => updateCharacter(selected.id, { appearance: val })}
+                  placeholder="外見的特徴・服装・印象・基本的な性格など（ダブルクリックで編集）"
                 />
               </div>
             </section>
@@ -359,14 +361,13 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                         <label className="mb-1 block text-xs font-semibold text-slate-700">
                           {field.label}
                         </label>
-                        <textarea
+                        <MarkdownField
                           rows={field.rows ?? 2}
                           value={selected.categories[field.key] ?? ''}
-                          onChange={(e) =>
-                            updateCharacterCategory(selected.id, field.key, e.target.value)
+                          onChange={(val) =>
+                            updateCharacterCategory(selected.id, field.key, val)
                           }
                           placeholder={field.placeholder}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                         />
                       </div>
                     ))}
@@ -405,14 +406,13 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         {q.prompt}
                       </label>
-                      <textarea
+                      <MarkdownField
                         rows={2}
                         value={selected.questionAnswers[q.id] ?? ''}
-                        onChange={(e) =>
-                          setCharacterQuestionAnswer(selected.id, q.id, e.target.value)
+                        onChange={(val) =>
+                          setCharacterQuestionAnswer(selected.id, q.id, val)
                         }
                         placeholder="メモ・回答..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                       />
                     </div>
                   ))}
@@ -428,12 +428,12 @@ export const CharacterSheetEditor: React.FC<CharacterSheetEditorProps> = ({
                   設定・口調・外見・思いついたアイデアなど、どの項目にも当てはまらないメモを残せます
                 </p>
               </div>
-              <textarea
+              <MarkdownField
                 rows={4}
+                minHeightClass="min-h-24"
                 value={selected.notes ?? ''}
-                onChange={(e) => updateCharacter(selected.id, { notes: e.target.value })}
-                placeholder="自由メモ..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                onChange={(val) => updateCharacter(selected.id, { notes: val })}
+                placeholder="自由メモ...（ダブルクリックで編集）"
               />
             </section>
           </div>

@@ -187,6 +187,38 @@ export const CHARACTER_QUESTIONS: CharacterQuestion[] = [
   { id: 'q_arc_end', prompt: '物語の中でどのようにアーク（変化）し、学んだことを結末にどう生かすか？' },
 ];
 
+export type TimelineResolution = '100y' | '10y' | '1y' | '1mo' | '1w' | '1d' | '1h' | '30m';
+
+export interface TimelinePoint {
+  year: number;
+  month: number; // 1-12
+  day: number; // 1-31
+  hour: number; // 0-23
+  minute: number; // 0-59
+}
+
+export interface TimelineTrack {
+  id: string;
+  label: string;
+}
+
+export interface TimelineEvent {
+  id: string;
+  trackId: string;
+  title: string;
+  description: string;
+  start: TimelinePoint;
+  end?: TimelinePoint;
+  color?: string;
+}
+
+export interface TimelineData {
+  eraLabel: string;
+  baseYear: number;
+  tracks: TimelineTrack[];
+  events: TimelineEvent[];
+}
+
 export interface StoryProject {
   version: string;
   meta: {
@@ -205,4 +237,5 @@ export interface StoryProject {
   beats: Record<CellKey, BeatCard[]>;
   unplacedBeats: BeatCard[];
   checklistChecks: Record<string, boolean>;
+  timeline: TimelineData;
 }
