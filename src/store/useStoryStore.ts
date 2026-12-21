@@ -192,6 +192,7 @@ interface StoryState {
 
   // Timeline operations
   updateTimelineSettings: (patch: Partial<Pick<TimelineData, 'eraLabel' | 'baseYear'>>) => void;
+  shiftTimelineYears: (deltaYears: number) => void;
   addTimelineTrack: (label?: string) => TimelineTrack;
   updateTimelineTrack: (trackId: string, patch: Partial<TimelineTrack>) => void;
   moveTimelineTrack: (trackId: string, direction: 'up' | 'down') => void;
@@ -856,6 +857,26 @@ export const useStoryStore = create<StoryState>((set) => ({
         },
       }),
     })),
+
+  shiftTimelineYears: (deltaYears) =>
+    set((state) => {
+      if (deltaYears === 0) return state;
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          timeline: {
+            ...state.project.timeline,
+            baseYear: state.project.timeline.baseYear + deltaYears,
+            events: state.project.timeline.events.map((ev) => ({
+              ...ev,
+              start: { ...ev.start, year: ev.start.year + deltaYears },
+              ...(ev.end ? { end: { ...ev.end, year: ev.end.year + deltaYears } } : {}),
+            })),
+          },
+        }),
+      };
+    }),
 
   addTimelineTrack: (label) => {
     const id = createId('tl-track');

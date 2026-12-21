@@ -52,6 +52,7 @@ export interface TimelineTick {
   minutes: number;
   label: string;
   subLabel?: string;
+  year?: number;
 }
 
 export function generateTimelineTicks(
@@ -75,6 +76,7 @@ export function generateTimelineTicks(
           minutes: m,
           label: `${y}年`,
           subLabel: i === 0 || y % (stepYears * 5) === 0 ? eraLabel : undefined,
+          year: y,
         });
       }
       y += stepYears;
@@ -89,10 +91,12 @@ export function generateTimelineTicks(
       const m = pointToMinutes({ year: y, month: mo, day: 1, hour: 0, minute: 0 });
       if (m > viewEndMinutes) break;
       if (m >= viewStartMinutes - 32 * 1440) {
+        const showYear = mo === 1 || ticks.length === 0;
         ticks.push({
           minutes: m,
           label: `${mo}月`,
-          subLabel: mo === 1 || ticks.length === 0 ? `${eraLabel} ${y}年` : undefined,
+          subLabel: showYear ? `${eraLabel} ${y}年` : undefined,
+          ...(showYear ? { year: y } : {}),
         });
       }
       mo += 1;

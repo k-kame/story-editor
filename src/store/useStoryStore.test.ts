@@ -216,6 +216,12 @@ describe('useStoryStore', () => {
     store.updateTimelineEvent(ev.id, { title: '帝国建国' });
     expect(useStoryStore.getState().project.timeline.events[0].title).toBe('帝国建国');
 
+    // Shift all timeline years (+4)
+    store.shiftTimelineYears(4);
+    expect(useStoryStore.getState().project.timeline.baseYear).toBe(4);
+    expect(useStoryStore.getState().project.timeline.events[0].start.year).toBe(4);
+    expect(useStoryStore.getState().project.timeline.events[0].end?.year).toBe(14);
+
     store.deleteTimelineTrack(track.id);
     expect(useStoryStore.getState().project.timeline.events).toHaveLength(0);
 

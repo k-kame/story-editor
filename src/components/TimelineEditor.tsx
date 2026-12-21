@@ -27,6 +27,7 @@ export const TimelineEditor: React.FC = () => {
   const {
     project,
     updateTimelineSettings,
+    shiftTimelineYears,
     addTimelineTrack,
     updateTimelineTrack,
     moveTimelineTrack,
@@ -48,12 +49,35 @@ export const TimelineEditor: React.FC = () => {
   const [editingEvent, setEditingEvent] = useState<
     (Omit<TimelineEvent, 'id'> & { id?: string }) | null
   >(null);
+  const [editingTickYear, setEditingTickYear] = useState<{
+    idx: number;
+    originalYear: number;
+    draft: string;
+  } | null>(null);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const didInitScrollRef = useRef(false);
 
   const resolution = TIMELINE_RESOLUTIONS[resolutionIdx];
   const pxPerMinute = resolution.tickWidthPx / resolution.approxMinutesPerTick;
+
+  const commitTickYearEdit = () => {
+    if (!editingTickYear) return;
+    const parsed = Number.parseInt(editingTickYear.draft, 10);
+    const { originalYear } = editingTickYear;
+    setEditingTickYear(null);
+    if (Number.isNaN(parsed) || parsed === originalYear) return;
+
+    const delta = parsed - originalYear;
+    shiftTimelineYears(delta);
+    // Keep viewport centered on the newly shifted year
+    const currentStartPt = minutesToPoint(viewStartMinutes);
+    const shiftedStartMin = pointToMinutes({
+      ...currentStartPt,
+      year: currentStartPt.year + delta,
+    });
+    setViewStartMinutes(shiftedStartMin);
+  };
 
   // Center initial scroll near baseYear once mounted
   React.useEffect(() => {
@@ -278,7 +302,7 @@ export const TimelineEditor: React.FC = () => {
 
       {/* Hint bar */}
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-1 text-[11px] text-slate-500">
-        マウスホイール：拡大・縮小（100年〜30分） ／ Shift+ホイールまたは左右ボタン：時間移動 ／
+        マウスホイール：拡大・縮小（100年〜30分） ／ 年目盛りダブルクリック：年号を基準に全体をシフト ／
         レーン上をダブルクリック：その日時に出来事を追加
       </div>
 
@@ -300,20 +324,77 @@ export const TimelineEditor: React.FC = () => {
             >
             {ticks.map((tick, idx) => {
               const x = (tick.minutes - viewStartMinutes) * pxPerMinute;
+              const isEditingThisYear = editingTickYear?.idx === idx;
+              const canEditYear = tick.year !== undefined;
+
               return (
                 <div
                   key={`${tick.minutes}-${idx}`}
                   style={{ left: `${x}px` }}
                   className="absolute top-0 bottom-0 border-l border-slate-300 pl-1.5 pt-1"
                 >
-                  {tick.subLabel && (
-                    <span className="block text-[10px] font-bold text-indigo-700 leading-none">
-                      {tick.subLabel}
-                    </span>
+                  {isEditingThisYear ? (
+                    <input
+                      type="number"
+                      autoFocus
+                      value={editingTickYear.draft}
+                      onChange={(e) =>
+                        setEditingTickYear({ ...editingTickYear, draft: e.target.value })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitTickYearEdit();
+                        } else if (e.key === 'Escape') {
+                          setEditingTickYear(null);
+                        }
+                      }}
+                      onBlur={commitTickYearEdit}
+                      aria-label="年号をシフト"
+                      className="mt-1 w-20 rounded border border-indigo-500 bg-white px-1.5 py-0.5 text-xs font-bold text-slate-900 focus:outline-none"
+                    />
+                  ) : (
+                    <>
+                      {tick.subLabel && (
+                        <span
+                          onDoubleClick={
+                            canEditYear && resolution.id !== '100y' && resolution.id !== '10y' && resolution.id !== '1y'
+                              ? () =>
+                                  setEditingTickYear({
+                                    idx,
+                                    originalYear: tick.year!,
+                                    draft: String(tick.year!),
+                                  })
+                              : undefined
+                          }
+                          title={canEditYear ? 'ダブルクリックで年号を基準に全体をシフト' : undefined}
+                          className={`block text-[10px] font-bold text-indigo-700 leading-none ${
+                            canEditYear ? 'cursor-pointer hover:underline' : ''
+                          }`}
+                        >
+                          {tick.subLabel}
+                        </span>
+                      )}
+                      <span
+                        onDoubleClick={
+                          canEditYear
+                            ? () =>
+                                setEditingTickYear({
+                                  idx,
+                                  originalYear: tick.year!,
+                                  draft: String(tick.year!),
+                                })
+                            : undefined
+                        }
+                        title={canEditYear ? 'ダブルクリックで年号を基準に全体をシフト' : undefined}
+                        className={`text-[11px] font-semibold text-slate-700 whitespace-nowrap ${
+                          canEditYear ? 'cursor-pointer hover:text-indigo-700 hover:underline' : ''
+                        }`}
+                      >
+                        {tick.label}
+                      </span>
+                    </>
                   )}
-                  <span className="text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                    {tick.label}
-                  </span>
                 </div>
               );
             })}
