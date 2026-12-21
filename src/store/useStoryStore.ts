@@ -973,9 +973,14 @@ export const useStoryStore = create<StoryState>((set) => ({
         ...state.project,
         timeline: {
           ...state.project.timeline,
-          events: state.project.timeline.events.map((e) =>
-            e.id === eventId ? { ...e, ...patch } : e,
-          ),
+          events: state.project.timeline.events.map((e) => {
+            if (e.id !== eventId) return e;
+            const merged = { ...e, ...patch };
+            if ('end' in patch && patch.end === undefined) {
+              delete merged.end;
+            }
+            return merged;
+          }),
         },
       }),
     })),

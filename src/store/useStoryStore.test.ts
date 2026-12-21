@@ -227,6 +227,11 @@ describe('useStoryStore', () => {
     expect(useStoryStore.getState().project.timeline.events[0].start.year).toBe(4);
     expect(useStoryStore.getState().project.timeline.events[0].end?.year).toBe(14);
 
+    // Revert range event back to point event by clearing end
+    store.updateTimelineEvent(ev.id, { end: undefined });
+    expect(useStoryStore.getState().project.timeline.events[0].end).toBeUndefined();
+    expect('end' in useStoryStore.getState().project.timeline.events[0]).toBe(false);
+
     store.deleteTimelineTrack(track.id);
     expect(useStoryStore.getState().project.timeline.events).toHaveLength(0);
 

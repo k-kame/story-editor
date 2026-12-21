@@ -141,7 +141,7 @@ export const TimelineEventModal: React.FC<TimelineEventModalProps> = ({
       title: title.trim() || '無題の出来事',
       description,
       start,
-      ...(hasEnd ? { end } : {}),
+      end: hasEnd ? end : undefined,
       color,
     });
     onClose();
