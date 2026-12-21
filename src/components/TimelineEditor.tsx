@@ -17,6 +17,7 @@ import {
   generateTimelineTicks,
   minutesToPoint,
   pointToMinutes,
+  snapPointToResolution,
 } from '../utils/timelineMath';
 import { TimelineEventModal, getEventColorClasses } from './TimelineEventModal';
 
@@ -162,7 +163,7 @@ export const TimelineEditor: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, e.clientX - rect.left);
     const clickedMinutes = viewStartMinutes + x / pxPerMinute;
-    const pt = minutesToPoint(clickedMinutes);
+    const pt = snapPointToResolution(minutesToPoint(clickedMinutes), resolution.id);
     setEditingEvent({
       trackId,
       title: '',

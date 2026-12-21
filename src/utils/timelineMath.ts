@@ -173,3 +173,30 @@ export function generateTimelineTicks(
   }
   return ticks;
 }
+
+export function snapPointToResolution(
+  pt: TimelinePoint,
+  resolution: TimelineResolution,
+): TimelinePoint {
+  switch (resolution) {
+    case '100y':
+    case '10y':
+    case '1y':
+      return { year: pt.year, month: 1, day: 1, hour: 0, minute: 0 };
+    case '1mo':
+      return { year: pt.year, month: pt.month, day: 1, hour: 0, minute: 0 };
+    case '1w':
+    case '1d':
+      return { year: pt.year, month: pt.month, day: pt.day, hour: 0, minute: 0 };
+    case '1h':
+      return { year: pt.year, month: pt.month, day: pt.day, hour: pt.hour, minute: 0 };
+    case '30m':
+      return {
+        year: pt.year,
+        month: pt.month,
+        day: pt.day,
+        hour: pt.hour,
+        minute: pt.minute < 30 ? 0 : 30,
+      };
+  }
+}

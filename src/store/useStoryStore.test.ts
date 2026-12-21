@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultProject, useStoryStore } from './useStoryStore';
 import { makeCellKey } from '../types/story';
 import { parseStoryProject, serializeStoryProject } from '../utils/storage';
-import { minutesToPoint, pointToMinutes } from '../utils/timelineMath';
+import { minutesToPoint, pointToMinutes, snapPointToResolution } from '../utils/timelineMath';
 
 describe('useStoryStore', () => {
   beforeEach(() => {
@@ -228,5 +228,29 @@ describe('useStoryStore', () => {
     // Round-trip arbitrary year (including year 0 and negative year)
     const pt = { year: -50, month: 3, day: 15, hour: 14, minute: 30 };
     expect(minutesToPoint(pointToMinutes(pt))).toEqual(pt);
+
+    // Resolution snapping defaults
+    const sample = { year: 2026, month: 7, day: 19, hour: 15, minute: 42 };
+    expect(snapPointToResolution(sample, '1y')).toEqual({
+      year: 2026,
+      month: 1,
+      day: 1,
+      hour: 0,
+      minute: 0,
+    });
+    expect(snapPointToResolution(sample, '1mo')).toEqual({
+      year: 2026,
+      month: 7,
+      day: 1,
+      hour: 0,
+      minute: 0,
+    });
+    expect(snapPointToResolution(sample, '30m')).toEqual({
+      year: 2026,
+      month: 7,
+      day: 19,
+      hour: 15,
+      minute: 30,
+    });
   });
 });
