@@ -271,8 +271,10 @@ describe('useStoryStore', () => {
       { year: 2030, month: 11, day: 3, hour: 9, minute: 45 },
       't2',
       '1y',
+      1,
     );
     expect(movedInYearView.trackId).toBe('t2');
+    expect(movedInYearView.laneRow).toBe(1);
     expect(movedInYearView.start).toEqual({ year: 2030, month: 5, day: 12, hour: 14, minute: 15 });
     expect(movedInYearView.end).toEqual({ year: 2031, month: 8, day: 20, hour: 18, minute: 0 });
   });

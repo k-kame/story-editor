@@ -164,10 +164,13 @@ export const TimelineEditor: React.FC = () => {
   const handleTrackDoubleClick = (e: React.MouseEvent<HTMLDivElement>, trackId: string) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, e.clientX - rect.left);
+    const y = e.clientY - rect.top;
+    const laneRow: 0 | 1 = y >= rect.height / 2 ? 1 : 0;
     const clickedMinutes = viewStartMinutes + x / pxPerMinute;
     const pt = snapPointToResolution(minutesToPoint(clickedMinutes), resolution.id);
     setEditingEvent({
       trackId,
+      laneRow,
       title: '',
       description: '',
       start: pt,
@@ -471,8 +474,16 @@ export const TimelineEditor: React.FC = () => {
 
                   const rect = e.currentTarget.getBoundingClientRect();
                   const x = Math.max(0, e.clientX - rect.left);
+                  const y = e.clientY - rect.top;
+                  const laneRow: 0 | 1 = y >= rect.height / 2 ? 1 : 0;
                   const droppedPt = minutesToPoint(viewStartMinutes + x / pxPerMinute);
-                  const patch = moveEventPreservingSubUnits(ev, droppedPt, track.id, resolution.id);
+                  const patch = moveEventPreservingSubUnits(
+                    ev,
+                    droppedPt,
+                    track.id,
+                    resolution.id,
+                    laneRow,
+                  );
                   updateTimelineEvent(ev.id, patch);
                 }}
                 style={{ width: `${TIMELINE_CANVAS_WIDTH}px` }}
@@ -494,16 +505,18 @@ export const TimelineEditor: React.FC = () => {
                   );
                 })}
 
+                {/* Upper/Lower Sub-row Divider */}
+                <div className="pointer-events-none absolute top-1/2 right-0 left-0 border-t border-dashed border-slate-100" />
+
                 {/* Events */}
-                {trackEvents.map((ev, evIdx) => {
+                {trackEvents.map((ev) => {
                   const startMin = pointToMinutes(ev.start);
                   const endMin = ev.end ? pointToMinutes(ev.end) : startMin;
                   const x = (startMin - viewStartMinutes) * pxPerMinute;
                   const isRange = Boolean(ev.end && endMin > startMin);
                   const widthPx = isRange ? Math.max(24, (endMin - startMin) * pxPerMinute) : undefined;
                   const colorStyle = getEventColorClasses(ev.color);
-                  // Stagger vertically when multiple events exist in same lane
-                  const laneTop = 8 + (evIdx % 2) * 32;
+                  const laneTop = (ev.laneRow ?? 0) === 1 ? 42 : 8;
 
                   return (
                     <button

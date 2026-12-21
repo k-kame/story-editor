@@ -206,6 +206,7 @@ export function moveEventPreservingSubUnits(
   droppedPt: TimelinePoint,
   targetTrackId: string,
   resolution: TimelineResolution,
+  laneRow?: 0 | 1,
 ): Partial<TimelineEvent> {
   let newStart: TimelinePoint;
 
@@ -260,6 +261,7 @@ export function moveEventPreservingSubUnits(
 
   return {
     trackId: targetTrackId,
+    ...(laneRow !== undefined ? { laneRow } : {}),
     start: newStart,
     ...(newEnd ? { end: newEnd } : {}),
   };

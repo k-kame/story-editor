@@ -205,6 +205,7 @@ export interface TimelineTrack {
 export interface TimelineEvent {
   id: string;
   trackId: string;
+  laneRow?: 0 | 1;
   title: string;
   description: string;
   start: TimelinePoint;

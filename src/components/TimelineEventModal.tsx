@@ -137,6 +137,7 @@ export const TimelineEventModal: React.FC<TimelineEventModalProps> = ({
     e.preventDefault();
     onSave({
       trackId,
+      ...(initialEvent.laneRow !== undefined ? { laneRow: initialEvent.laneRow } : {}),
       title: title.trim() || '無題の出来事',
       description,
       start,
