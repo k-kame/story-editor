@@ -21,6 +21,7 @@ import {
 import { TimelineEventModal, getEventColorClasses } from './TimelineEventModal';
 
 const TRACK_HEADER_WIDTH = 224; // w-56
+const TIMELINE_CANVAS_WIDTH = 3600;
 
 export const TimelineEditor: React.FC = () => {
   const {
@@ -38,20 +39,31 @@ export const TimelineEditor: React.FC = () => {
   const { eraLabel, baseYear, tracks, events } = project.timeline;
 
   const [resolutionIdx, setResolutionIdx] = useState<number>(2); // Default '1y'
-  const [viewStartMinutes, setViewStartMinutes] = useState<number>(() =>
-    pointToMinutes({ year: baseYear - 2, month: 1, day: 1, hour: 0, minute: 0 }),
-  );
+  const [viewStartMinutes, setViewStartMinutes] = useState<number>(() => {
+    const baseMin = pointToMinutes({ year: baseYear, month: 1, day: 1, hour: 0, minute: 0 });
+    const initMeta = TIMELINE_RESOLUTIONS[2];
+    const initPxPerMin = initMeta.tickWidthPx / initMeta.approxMinutesPerTick;
+    return baseMin - (TIMELINE_CANVAS_WIDTH / 2) / initPxPerMin;
+  });
   const [editingEvent, setEditingEvent] = useState<
     (Omit<TimelineEvent, 'id'> & { id?: string }) | null
   >(null);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const didInitScrollRef = useRef(false);
 
   const resolution = TIMELINE_RESOLUTIONS[resolutionIdx];
   const pxPerMinute = resolution.tickWidthPx / resolution.approxMinutesPerTick;
 
-  // Render a wide enough span (1400px+ or viewport width)
-  const visibleMinutesSpan = 1600 / pxPerMinute;
+  // Center initial scroll near baseYear once mounted
+  React.useEffect(() => {
+    if (!didInitScrollRef.current && canvasRef.current) {
+      didInitScrollRef.current = true;
+      canvasRef.current.scrollLeft = Math.max(0, TIMELINE_CANVAS_WIDTH / 2 - 160);
+    }
+  }, []);
+
+  const visibleMinutesSpan = TIMELINE_CANVAS_WIDTH / pxPerMinute;
   const viewEndMinutes = viewStartMinutes + visibleMinutesSpan;
 
   const ticks = useMemo(
@@ -59,42 +71,67 @@ export const TimelineEditor: React.FC = () => {
     [viewStartMinutes, viewEndMinutes, resolution.id, eraLabel],
   );
 
-  const zoomAt = (nextIdx: number, pivotMinutes: number, pivotXInTimeline: number) => {
+  const zoomAt = (nextIdx: number, pivotMinutes: number, cursorInViewport: number) => {
     const clampedIdx = Math.max(0, Math.min(TIMELINE_RESOLUTIONS.length - 1, nextIdx));
     if (clampedIdx === resolutionIdx) return;
     const nextMeta = TIMELINE_RESOLUTIONS[clampedIdx];
     const nextPxPerMinute = nextMeta.tickWidthPx / nextMeta.approxMinutesPerTick;
+    const nextStart = pivotMinutes - (TIMELINE_CANVAS_WIDTH / 2) / nextPxPerMinute;
     setResolutionIdx(clampedIdx);
-    setViewStartMinutes(pivotMinutes - pivotXInTimeline / nextPxPerMinute);
+    setViewStartMinutes(nextStart);
+    requestAnimationFrame(() => {
+      if (canvasRef.current) {
+        canvasRef.current.scrollLeft = Math.max(0, TIMELINE_CANVAS_WIDTH / 2 - cursorInViewport);
+      }
+    });
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const xInTimeline = Math.max(0, e.clientX - rect.left - TRACK_HEADER_WIDTH);
+    const cursorInViewport = Math.max(0, e.clientX - rect.left - TRACK_HEADER_WIDTH);
+    const xInCanvas = canvasRef.current.scrollLeft + cursorInViewport;
 
     // Shift+Wheel or horizontal trackpad swipe pans horizontally
     if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
       const deltaPx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      setViewStartMinutes((prev) => prev + deltaPx / pxPerMinute);
+      canvasRef.current.scrollLeft += deltaPx;
       return;
     }
 
     if (e.deltaY === 0) return;
     e.preventDefault();
-    const pivotMinutes = viewStartMinutes + xInTimeline / pxPerMinute;
+    const pivotMinutes = viewStartMinutes + xInCanvas / pxPerMinute;
     const direction = e.deltaY < 0 ? 1 : -1; // Wheel up = zoom in (finer resolution)
-    zoomAt(resolutionIdx + direction, pivotMinutes, xInTimeline);
+    zoomAt(resolutionIdx + direction, pivotMinutes, cursorInViewport);
   };
 
   const handlePan = (tickSteps: number) => {
-    setViewStartMinutes((prev) => prev + tickSteps * resolution.approxMinutesPerTick);
+    const el = canvasRef.current;
+    const deltaPx = tickSteps * resolution.tickWidthPx;
+    if (!el) {
+      setViewStartMinutes((prev) => prev + tickSteps * resolution.approxMinutesPerTick);
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (
+      (deltaPx < 0 && el.scrollLeft <= 2) ||
+      (deltaPx > 0 && el.scrollLeft >= maxScroll - 2)
+    ) {
+      setViewStartMinutes((prev) => prev + tickSteps * resolution.approxMinutesPerTick);
+    } else {
+      el.scrollBy({ left: deltaPx, behavior: 'smooth' });
+    }
   };
 
   const handleJumpToBaseYear = () => {
-    setViewStartMinutes(
-      pointToMinutes({ year: baseYear, month: 1, day: 1, hour: 0, minute: 0 }),
-    );
+    const baseMin = pointToMinutes({ year: baseYear, month: 1, day: 1, hour: 0, minute: 0 });
+    setViewStartMinutes(baseMin - (TIMELINE_CANVAS_WIDTH / 2) / pxPerMinute);
+    requestAnimationFrame(() => {
+      if (canvasRef.current) {
+        canvasRef.current.scrollLeft = Math.max(0, TIMELINE_CANVAS_WIDTH / 2 - 160);
+      }
+    });
   };
 
   const handleTrackDoubleClick = (e: React.MouseEvent<HTMLDivElement>, trackId: string) => {
@@ -177,9 +214,10 @@ export const TimelineEditor: React.FC = () => {
             <button
               type="button"
               disabled={resolutionIdx === 0}
-              onClick={() =>
-                zoomAt(resolutionIdx - 1, viewStartMinutes + 300 / pxPerMinute, 300)
-              }
+              onClick={() => {
+                const scrollLeft = canvasRef.current?.scrollLeft ?? 0;
+                zoomAt(resolutionIdx - 1, viewStartMinutes + (scrollLeft + 300) / pxPerMinute, 300);
+              }}
               title="縮小（広い期間を表示）"
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
             >
@@ -192,7 +230,8 @@ export const TimelineEditor: React.FC = () => {
                   (r) => r.id === (e.target.value as TimelineResolution),
                 );
                 if (nextIdx !== -1) {
-                  zoomAt(nextIdx, viewStartMinutes + 300 / pxPerMinute, 300);
+                  const scrollLeft = canvasRef.current?.scrollLeft ?? 0;
+                  zoomAt(nextIdx, viewStartMinutes + (scrollLeft + 300) / pxPerMinute, 300);
                 }
               }}
               aria-label="時間解像度"
@@ -207,9 +246,10 @@ export const TimelineEditor: React.FC = () => {
             <button
               type="button"
               disabled={resolutionIdx === TIMELINE_RESOLUTIONS.length - 1}
-              onClick={() =>
-                zoomAt(resolutionIdx + 1, viewStartMinutes + 300 / pxPerMinute, 300)
-              }
+              onClick={() => {
+                const scrollLeft = canvasRef.current?.scrollLeft ?? 0;
+                zoomAt(resolutionIdx + 1, viewStartMinutes + (scrollLeft + 300) / pxPerMinute, 300);
+              }}
               title="拡大（細かい時間を表示）"
               className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
             >
@@ -246,14 +286,18 @@ export const TimelineEditor: React.FC = () => {
       <div
         ref={canvasRef}
         onWheel={handleWheel}
-        className="relative flex-1 overflow-y-auto overflow-x-hidden select-none"
+        className="relative flex-1 overflow-auto select-none"
       >
-        {/* Top Time Ruler */}
-        <div className="sticky top-0 z-20 flex border-b border-slate-300 bg-slate-200">
-          <div className="w-56 shrink-0 border-r border-slate-300 bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
-            項目（キャラ・組織など）
-          </div>
-          <div className="relative h-11 flex-1 overflow-hidden bg-slate-100">
+        <div style={{ width: `${TRACK_HEADER_WIDTH + TIMELINE_CANVAS_WIDTH}px` }}>
+          {/* Top Time Ruler */}
+          <div className="sticky top-0 z-30 flex border-b border-slate-300 bg-slate-200">
+            <div className="sticky left-0 z-40 w-56 shrink-0 border-r border-slate-300 bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+              項目（キャラ・組織など）
+            </div>
+            <div
+              style={{ width: `${TIMELINE_CANVAS_WIDTH}px` }}
+              className="relative h-11 shrink-0 overflow-hidden bg-slate-100"
+            >
             {ticks.map((tick, idx) => {
               const x = (tick.minutes - viewStartMinutes) * pxPerMinute;
               return (
@@ -283,7 +327,7 @@ export const TimelineEditor: React.FC = () => {
           return (
             <div key={track.id} className="flex border-b border-slate-200 bg-white">
               {/* Track Header */}
-              <div className="group flex w-56 shrink-0 flex-col justify-between border-r border-slate-300 bg-white p-2.5">
+              <div className="group sticky left-0 z-20 flex w-56 shrink-0 flex-col justify-between border-r border-slate-300 bg-white p-2.5">
                 <input
                   type="text"
                   value={track.label}
@@ -326,7 +370,8 @@ export const TimelineEditor: React.FC = () => {
               {/* Track Time Lane */}
               <div
                 onDoubleClick={(e) => handleTrackDoubleClick(e, track.id)}
-                className="relative min-h-20 flex-1 overflow-hidden bg-white hover:bg-slate-50/40"
+                style={{ width: `${TIMELINE_CANVAS_WIDTH}px` }}
+                className="relative min-h-20 shrink-0 overflow-hidden bg-white hover:bg-slate-50/40"
               >
                 {/* Vertical Gridlines */}
                 {ticks.map((tick, tIdx) => {
@@ -381,7 +426,7 @@ export const TimelineEditor: React.FC = () => {
 
         {/* Add Track Row */}
         <div className="flex border-b border-slate-200 bg-slate-50">
-          <div className="w-56 shrink-0 border-r border-slate-300 bg-white px-3 py-2">
+          <div className="sticky left-0 z-20 w-56 shrink-0 border-r border-slate-300 bg-white px-3 py-2">
             <button
               type="button"
               onClick={() => addTimelineTrack()}
@@ -391,7 +436,8 @@ export const TimelineEditor: React.FC = () => {
               項目を追加
             </button>
           </div>
-          <div className="flex-1 bg-slate-50/50" />
+          <div style={{ width: `${TIMELINE_CANVAS_WIDTH}px` }} className="shrink-0 bg-slate-50/50" />
+        </div>
         </div>
       </div>
 
