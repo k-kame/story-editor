@@ -16,6 +16,7 @@ import {
   formatTimelinePoint,
   generateTimelineTicks,
   minutesToPoint,
+  moveEventPreservingSubUnits,
   pointToMinutes,
   snapPointToResolution,
 } from '../utils/timelineMath';
@@ -55,6 +56,7 @@ export const TimelineEditor: React.FC = () => {
     originalYear: number;
     draft: string;
   } | null>(null);
+  const [dragOverTrackId, setDragOverTrackId] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const didInitScrollRef = useRef(false);
@@ -452,8 +454,33 @@ export const TimelineEditor: React.FC = () => {
               {/* Track Time Lane */}
               <div
                 onDoubleClick={(e) => handleTrackDoubleClick(e, track.id)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverTrackId !== track.id) setDragOverTrackId(track.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverTrackId === track.id) setDragOverTrackId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverTrackId(null);
+                  const eventId = e.dataTransfer.getData('text/timeline-event-id');
+                  if (!eventId) return;
+                  const ev = events.find((item) => item.id === eventId);
+                  if (!ev) return;
+
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = Math.max(0, e.clientX - rect.left);
+                  const droppedPt = minutesToPoint(viewStartMinutes + x / pxPerMinute);
+                  const patch = moveEventPreservingSubUnits(ev, droppedPt, track.id, resolution.id);
+                  updateTimelineEvent(ev.id, patch);
+                }}
                 style={{ width: `${TIMELINE_CANVAS_WIDTH}px` }}
-                className="relative min-h-20 shrink-0 overflow-hidden bg-white hover:bg-slate-50/40"
+                className={`relative min-h-20 shrink-0 overflow-hidden transition-colors ${
+                  dragOverTrackId === track.id
+                    ? 'bg-indigo-50/50 ring-1 ring-inset ring-indigo-300'
+                    : 'bg-white hover:bg-slate-50/40'
+                }`}
               >
                 {/* Vertical Gridlines */}
                 {ticks.map((tick, tIdx) => {
@@ -482,6 +509,11 @@ export const TimelineEditor: React.FC = () => {
                     <button
                       key={ev.id}
                       type="button"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/timeline-event-id', ev.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingEvent(ev);

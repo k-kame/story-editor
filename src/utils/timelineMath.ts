@@ -1,4 +1,4 @@
-import { TimelinePoint, TimelineResolution } from '../types/story';
+import { TimelineEvent, TimelinePoint, TimelineResolution } from '../types/story';
 
 export interface ResolutionMeta {
   id: TimelineResolution;
@@ -199,4 +199,68 @@ export function snapPointToResolution(
         minute: pt.minute < 30 ? 0 : 30,
       };
   }
+}
+
+export function moveEventPreservingSubUnits(
+  ev: TimelineEvent,
+  droppedPt: TimelinePoint,
+  targetTrackId: string,
+  resolution: TimelineResolution,
+): Partial<TimelineEvent> {
+  let newStart: TimelinePoint;
+
+  switch (resolution) {
+    case '100y':
+    case '10y':
+    case '1y':
+      newStart = { ...ev.start, year: droppedPt.year };
+      break;
+    case '1mo':
+      newStart = { ...ev.start, year: droppedPt.year, month: droppedPt.month };
+      break;
+    case '1w':
+    case '1d':
+      newStart = {
+        ...ev.start,
+        year: droppedPt.year,
+        month: droppedPt.month,
+        day: droppedPt.day,
+      };
+      break;
+    case '1h':
+      newStart = {
+        ...ev.start,
+        year: droppedPt.year,
+        month: droppedPt.month,
+        day: droppedPt.day,
+        hour: droppedPt.hour,
+      };
+      break;
+    case '30m':
+      newStart = {
+        year: droppedPt.year,
+        month: droppedPt.month,
+        day: droppedPt.day,
+        hour: droppedPt.hour,
+        minute: droppedPt.minute < 30 ? 0 : 30,
+      };
+      break;
+  }
+
+  let newEnd: TimelinePoint | undefined;
+  if (ev.end) {
+    if (resolution === '100y' || resolution === '10y' || resolution === '1y') {
+      const deltaYears = newStart.year - ev.start.year;
+      newEnd = { ...ev.end, year: ev.end.year + deltaYears };
+    } else {
+      const deltaMinutes = pointToMinutes(newStart) - pointToMinutes(ev.start);
+      newEnd = minutesToPoint(pointToMinutes(ev.end) + deltaMinutes);
+    }
+  }
+
+  return {
+    trackId: targetTrackId,
+    start: newStart,
+    ...(newEnd ? { end: newEnd } : {}),
+  };
 }

@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultProject, useStoryStore } from './useStoryStore';
 import { makeCellKey } from '../types/story';
 import { parseStoryProject, serializeStoryProject } from '../utils/storage';
-import { minutesToPoint, pointToMinutes, snapPointToResolution } from '../utils/timelineMath';
+import {
+  minutesToPoint,
+  moveEventPreservingSubUnits,
+  pointToMinutes,
+  snapPointToResolution,
+} from '../utils/timelineMath';
 
 describe('useStoryStore', () => {
   beforeEach(() => {
@@ -252,5 +257,23 @@ describe('useStoryStore', () => {
       hour: 15,
       minute: 30,
     });
+
+    // Dragging event in year resolution preserves month/day/hour/minute
+    const movedInYearView = moveEventPreservingSubUnits(
+      {
+        id: 'e1',
+        trackId: 't1',
+        title: '事件',
+        description: '',
+        start: { year: 2026, month: 5, day: 12, hour: 14, minute: 15 },
+        end: { year: 2027, month: 8, day: 20, hour: 18, minute: 0 },
+      },
+      { year: 2030, month: 11, day: 3, hour: 9, minute: 45 },
+      't2',
+      '1y',
+    );
+    expect(movedInYearView.trackId).toBe('t2');
+    expect(movedInYearView.start).toEqual({ year: 2030, month: 5, day: 12, hour: 14, minute: 15 });
+    expect(movedInYearView.end).toEqual({ year: 2031, month: 8, day: 20, hour: 18, minute: 0 });
   });
 });
