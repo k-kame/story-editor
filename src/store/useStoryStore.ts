@@ -6,6 +6,7 @@ import {
   ConceptData,
   MatrixColumn,
   MatrixRow,
+  OrganizationEntry,
   PHASES,
   RowSection,
   StoryProject,
@@ -113,6 +114,7 @@ export function createDefaultProject(): StoryProject {
       },
     },
     characters,
+    organizations: [],
     rows,
     columns,
     beats: {},
@@ -200,6 +202,15 @@ interface StoryState {
   addTimelineEvent: (event: Omit<TimelineEvent, 'id'>) => TimelineEvent;
   updateTimelineEvent: (eventId: string, patch: Partial<TimelineEvent>) => void;
   deleteTimelineEvent: (eventId: string) => void;
+
+  // Organization & lore operations
+  addOrganization: (name?: string) => OrganizationEntry;
+  updateOrganization: (
+    orgId: string,
+    patch: Partial<Pick<OrganizationEntry, 'name' | 'category' | 'notes'>>,
+  ) => void;
+  moveOrganization: (orgId: string, direction: 'up' | 'down') => void;
+  deleteOrganization: (orgId: string) => void;
 }
 
 function touchProject(project: StoryProject): StoryProject {
@@ -994,6 +1005,65 @@ export const useStoryStore = create<StoryState>((set) => ({
           ...state.project.timeline,
           events: state.project.timeline.events.filter((e) => e.id !== eventId),
         },
+      }),
+    })),
+
+  addOrganization: (name) => {
+    const id = createId('org');
+    let created: OrganizationEntry | null = null;
+    set((state) => {
+      created = {
+        id,
+        name: name ?? `組織・設定${state.project.organizations.length + 1}`,
+        category: '',
+        notes: '',
+      };
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          organizations: [...state.project.organizations, created],
+        }),
+      };
+    });
+    return created!;
+  },
+
+  updateOrganization: (orgId, patch) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        organizations: state.project.organizations.map((o) =>
+          o.id === orgId ? { ...o, ...patch } : o,
+        ),
+      }),
+    })),
+
+  moveOrganization: (orgId, direction) =>
+    set((state) => {
+      const orgs = [...state.project.organizations];
+      const idx = orgs.findIndex((o) => o.id === orgId);
+      if (idx === -1) return state;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= orgs.length) return state;
+      const [removed] = orgs.splice(idx, 1);
+      orgs.splice(targetIdx, 0, removed);
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          organizations: orgs,
+        }),
+      };
+    }),
+
+  deleteOrganization: (orgId) =>
+    set((state) => ({
+      dirty: true,
+      project: touchProject({
+        ...state.project,
+        organizations: state.project.organizations.filter((o) => o.id !== orgId),
       }),
     })),
 }));

@@ -220,6 +220,13 @@ export interface TimelineData {
   events: TimelineEvent[];
 }
 
+export interface OrganizationEntry {
+  id: string;
+  name: string;
+  category: string;
+  notes: string;
+}
+
 export interface StoryProject {
   version: string;
   meta: {
@@ -233,6 +240,7 @@ export interface StoryProject {
     skeleton: StorySkeleton;
   };
   characters: CharacterProfile[];
+  organizations: OrganizationEntry[];
   rows: MatrixRow[];
   columns: MatrixColumn[];
   beats: Record<CellKey, BeatCard[]>;

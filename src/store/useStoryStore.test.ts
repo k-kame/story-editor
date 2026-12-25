@@ -283,4 +283,22 @@ describe('useStoryStore', () => {
     expect(movedInYearView.start).toEqual({ year: 2030, month: 5, day: 12, hour: 14, minute: 15 });
     expect(movedInYearView.end).toEqual({ year: 2031, month: 8, day: 20, hour: 18, minute: 0 });
   });
+
+  it('manages organizations and lore entries', () => {
+    const store = useStoryStore.getState();
+    const org1 = store.addOrganization('県立農業高等専門学校');
+    const org2 = store.addOrganization('おこめファーム');
+    expect(useStoryStore.getState().project.organizations).toHaveLength(2);
+
+    store.updateOrganization(org1.id, { category: '学校', notes: '- 農業の専門教育機関' });
+    expect(useStoryStore.getState().project.organizations[0].category).toBe('学校');
+    expect(useStoryStore.getState().project.organizations[0].notes).toBe('- 農業の専門教育機関');
+
+    store.moveOrganization(org2.id, 'up');
+    expect(useStoryStore.getState().project.organizations[0].id).toBe(org2.id);
+
+    store.deleteOrganization(org2.id);
+    expect(useStoryStore.getState().project.organizations).toHaveLength(1);
+    expect(useStoryStore.getState().project.organizations[0].id).toBe(org1.id);
+  });
 });

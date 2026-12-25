@@ -147,6 +147,12 @@ export function parseStoryProject(raw: string): StoryProject {
       },
     },
     characters: normalizedCharacters,
+    organizations: (Array.isArray(data.organizations) ? data.organizations : []).map((o) => ({
+      id: o.id,
+      name: o.name ?? '',
+      category: o.category ?? '',
+      notes: o.notes ?? '',
+    })),
     rows: normalizedRows,
     columns: data.columns,
     beats: data.beats,

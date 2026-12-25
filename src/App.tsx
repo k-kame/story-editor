@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Building2,
   CalendarClock,
   Download,
   FilePlus2,
@@ -12,6 +13,7 @@ import {
 import { CharacterSheetEditor } from './components/CharacterSheetEditor';
 import { CoreElementsEditor } from './components/CoreElementsEditor';
 import { MatrixEditor } from './components/MatrixEditor';
+import { OrganizationEditor } from './components/OrganizationEditor';
 import { TimelineEditor } from './components/TimelineEditor';
 import { useStoryStore } from './store/useStoryStore';
 import {
@@ -30,10 +32,18 @@ const ACTIVE_TAB_KEY = 'story-editor:activeTab:v1';
 
 export function App() {
   const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
-  const [activeTab, setActiveTab] = useState<'core' | 'characters' | 'matrix' | 'timeline'>(() => {
+  const [activeTab, setActiveTab] = useState<
+    'core' | 'characters' | 'organizations' | 'matrix' | 'timeline'
+  >(() => {
     try {
       const saved = localStorage.getItem(ACTIVE_TAB_KEY);
-      if (saved === 'core' || saved === 'characters' || saved === 'matrix' || saved === 'timeline') {
+      if (
+        saved === 'core' ||
+        saved === 'characters' ||
+        saved === 'organizations' ||
+        saved === 'matrix' ||
+        saved === 'timeline'
+      ) {
         return saved;
       }
     } catch {
@@ -252,6 +262,19 @@ export function App() {
 
         <button
           type="button"
+          onClick={() => setActiveTab('organizations')}
+          className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
+            activeTab === 'organizations'
+              ? 'border-slate-300 bg-white text-indigo-700'
+              : 'border-transparent text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+          }`}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          3. 組織・うんちく（{project.organizations.length}）
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('matrix')}
           className={`inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-semibold transition ${
             activeTab === 'matrix'
@@ -260,7 +283,7 @@ export function App() {
           }`}
         >
           <LayoutGrid className="h-3.5 w-3.5" />
-          3. アウトライン・マトリクス
+          4. アウトライン・マトリクス
         </button>
 
         <button
@@ -273,7 +296,7 @@ export function App() {
           }`}
         >
           <CalendarClock className="h-3.5 w-3.5" />
-          4. 年表
+          5. 年表
         </button>
       </nav>
 
@@ -285,6 +308,7 @@ export function App() {
           onSelectCharacter={setSelectedCharacterId}
         />
       )}
+      {activeTab === 'organizations' && <OrganizationEditor />}
       {activeTab === 'matrix' && (
         <MatrixEditor
           onOpenCharacter={(charId) => {
