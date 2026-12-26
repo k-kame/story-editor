@@ -119,9 +119,15 @@ export interface ConceptEvaluations {
 
 export type TurningPointWhatIfs = Record<PhaseId, string[]>;
 
+export interface WhatIfItem {
+  id: string;
+  text: string;
+  depth: number;
+}
+
 export interface ConceptData {
   whatIf: string;
-  whatIfChain: string[];
+  whatIfChain: WhatIfItem[];
   genre: string;
   evaluations: ConceptEvaluations;
   turningPointWhatIfs: TurningPointWhatIfs;

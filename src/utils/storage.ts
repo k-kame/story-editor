@@ -119,6 +119,24 @@ export function parseStoryProject(raw: string): StoryProject {
     return [];
   };
 
+  const normalizeWhatIfChain = (val: unknown): StoryProject['coreElements']['concept']['whatIfChain'] => {
+    if (!Array.isArray(val)) return [];
+    return val.map((item, idx) => {
+      if (typeof item === 'string') {
+        return { id: `wif-legacy-${idx}`, text: item, depth: 0 };
+      }
+      if (item && typeof item === 'object') {
+        const obj = item as Partial<{ id: string; text: string; depth: number }>;
+        return {
+          id: typeof obj.id === 'string' && obj.id ? obj.id : `wif-${idx}`,
+          text: typeof obj.text === 'string' ? obj.text : '',
+          depth: typeof obj.depth === 'number' ? Math.max(0, Math.min(4, obj.depth)) : 0,
+        };
+      }
+      return { id: `wif-${idx}`, text: '', depth: 0 };
+    });
+  };
+
   return {
     version: data.version ?? '1.0',
     meta: {
@@ -129,7 +147,7 @@ export function parseStoryProject(raw: string): StoryProject {
     coreElements: {
       concept: {
         whatIf: rawConcept?.whatIf ?? '',
-        whatIfChain: Array.isArray(rawConcept?.whatIfChain) ? rawConcept.whatIfChain : [],
+        whatIfChain: normalizeWhatIfChain(rawConcept?.whatIfChain),
         genre: rawConcept?.genre ?? '',
         evaluations: {
           originality: rawConcept?.evaluations?.originality ?? false,

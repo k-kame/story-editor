@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   CheckSquare,
   Compass,
+  CornerDownRight,
   GripVertical,
   Lightbulb,
   Plus,
@@ -11,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
-import { ConceptEvaluations, PHASES, PhaseId } from '../types/story';
+import { ConceptEvaluations, PHASES, PhaseId, WhatIfItem } from '../types/story';
 
 const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> = [
   { key: 'originality', label: 'オリジナリティがあって新鮮か' },
@@ -34,14 +37,40 @@ export const CoreElementsEditor: React.FC = () => {
   const { concept, theme, skeleton } = project.coreElements;
   const [dragOverTp, setDragOverTp] = useState<PhaseId | null>(null);
 
+  const createWhatIfId = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `wif-${crypto.randomUUID().slice(0, 8)}`
+      : `wif-${Math.random().toString(36).slice(2, 10)}`;
+
   const handleChainChange = (index: number, value: string) => {
     const next = [...concept.whatIfChain];
-    next[index] = value;
+    next[index] = { ...next[index], text: value };
     updateConcept({ whatIfChain: next });
   };
 
   const handleAddChain = () => {
-    updateConcept({ whatIfChain: [...concept.whatIfChain, ''] });
+    const newItem: WhatIfItem = { id: createWhatIfId(), text: '', depth: 0 };
+    updateConcept({ whatIfChain: [...concept.whatIfChain, newItem] });
+  };
+
+  const handleAddChildChain = (index: number) => {
+    const parent = concept.whatIfChain[index];
+    const next = [...concept.whatIfChain];
+    next.splice(index + 1, 0, {
+      id: createWhatIfId(),
+      text: '',
+      depth: Math.min(4, parent.depth + 1),
+    });
+    updateConcept({ whatIfChain: next });
+  };
+
+  const handleIndentChain = (index: number, delta: -1 | 1) => {
+    const next = [...concept.whatIfChain];
+    const target = next[index];
+    const nextDepth = Math.max(0, Math.min(4, target.depth + delta));
+    if (nextDepth === target.depth) return;
+    next[index] = { ...target, depth: nextDepth };
+    updateConcept({ whatIfChain: next });
   };
 
   const handleMoveChain = (index: number, direction: 'up' | 'down') => {
@@ -227,17 +256,60 @@ export const CoreElementsEditor: React.FC = () => {
             ) : (
               <div className="space-y-2">
                 {concept.whatIfChain.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5">
-                    <span className="w-6 text-right text-xs font-semibold text-slate-400">
-                      #{idx + 1}
-                    </span>
+                  <div
+                    key={item.id}
+                    style={{ paddingLeft: `${item.depth * 20}px` }}
+                    className="flex items-center gap-1"
+                  >
+                    {item.depth > 0 ? (
+                      <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    ) : (
+                      <span className="w-5 shrink-0 text-right text-xs font-semibold text-slate-400">
+                        •
+                      </span>
+                    )}
                     <input
                       type="text"
-                      value={item}
+                      value={item.text}
                       onChange={(e) => handleChainChange(idx, e.target.value)}
-                      placeholder="さらに「もし〜なら？」"
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Tab') {
+                          e.preventDefault();
+                          handleIndentChain(idx, e.shiftKey ? -1 : 1);
+                        }
+                      }}
+                      placeholder="さらに「もし〜なら？」（Tab/Shift+Tabで階層変更）"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     />
+                    <button
+                      type="button"
+                      disabled={item.depth === 0}
+                      onClick={() => handleIndentChain(idx, -1)}
+                      title="階層を浅くする（Shift+Tab）"
+                      aria-label="階層を浅くする"
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={item.depth >= 4}
+                      onClick={() => handleIndentChain(idx, 1)}
+                      title="階層を深くする（Tab）"
+                      aria-label="階層を深くする"
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddChildChain(idx)}
+                      title="この項目の下に子を追加"
+                      aria-label="子を追加"
+                      className="rounded-md p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
                     <button
                       type="button"
                       disabled={idx === 0}
@@ -246,7 +318,7 @@ export const CoreElementsEditor: React.FC = () => {
                       aria-label="上へ移動"
                       className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
                     >
-                      <ArrowUp className="h-4 w-4" />
+                      <ArrowUp className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
@@ -256,15 +328,15 @@ export const CoreElementsEditor: React.FC = () => {
                       aria-label="下へ移動"
                       className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
                     >
-                      <ArrowDown className="h-4 w-4" />
+                      <ArrowDown className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveChain(idx)}
-                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       aria-label="削除"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}

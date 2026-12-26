@@ -89,13 +89,18 @@ describe('useStoryStore', () => {
 
   it('updates core elements (concept, theme, skeleton)', () => {
     const store = useStoryStore.getState();
-    store.updateConcept({ whatIf: 'もし植物が動き出したら？', whatIfChain: ['人間と会話できたら？'] });
+    store.updateConcept({
+      whatIf: 'もし植物が動き出したら？',
+      whatIfChain: [{ id: 'w1', text: '人間と会話できたら？', depth: 1 }],
+    });
     store.updateTheme({ statement: '共存の責任を引き受ける話' });
     store.updateSkeleton({ problem: '主人公の出向', enemy: '思い込み', goal: '協力関係の構築' });
 
     const { coreElements } = useStoryStore.getState().project;
     expect(coreElements.concept.whatIf).toBe('もし植物が動き出したら？');
-    expect(coreElements.concept.whatIfChain).toEqual(['人間と会話できたら？']);
+    expect(coreElements.concept.whatIfChain).toEqual([
+      { id: 'w1', text: '人間と会話できたら？', depth: 1 },
+    ]);
     expect(coreElements.theme.statement).toBe('共存の責任を引き受ける話');
     expect(coreElements.skeleton.enemy).toBe('思い込み');
   });
@@ -160,6 +165,7 @@ describe('useStoryStore', () => {
         coreElements: {
           concept: {
             whatIf: '旧WhatIf',
+            whatIfChain: ['旧チェーン'],
             genre: '',
             notes: '',
             turningPointWhatIfs: { PP1: '旧PP1', MP: '', PP2: '' },
@@ -172,6 +178,9 @@ describe('useStoryStore', () => {
       }),
     );
     expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
+    expect(legacy.coreElements.concept.whatIfChain).toEqual([
+      { id: 'wif-legacy-0', text: '旧チェーン', depth: 0 },
+    ]);
     expect(legacy.coreElements.concept.turningPointWhatIfs).toEqual({
       P1: [],
       PP1: ['旧PP1'],
