@@ -117,11 +117,7 @@ export interface ConceptEvaluations {
   drivesPlot: boolean;
 }
 
-export interface TurningPointWhatIfs {
-  PP1: string[];
-  MP: string[];
-  PP2: string[];
-}
+export type TurningPointWhatIfs = Record<PhaseId, string[]>;
 
 export interface ConceptData {
   whatIf: string;

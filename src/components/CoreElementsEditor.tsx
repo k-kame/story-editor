@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
-import { ConceptEvaluations, TurningPointWhatIfs } from '../types/story';
+import { ConceptEvaluations, PHASES, PhaseId } from '../types/story';
 
 const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> = [
   { key: 'originality', label: 'オリジナリティがあって新鮮か' },
@@ -21,16 +21,18 @@ const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> 
   { key: 'drivesPlot', label: '新たな「What if?」を生み、プロット展開を促すか' },
 ];
 
-const TP_LIST: Array<{ key: keyof TurningPointWhatIfs; label: string }> = [
-  { key: 'PP1', label: 'PP1（インサイティングインシデント）' },
-  { key: 'MP', label: 'MP（ミッドポイント）' },
-  { key: 'PP2', label: 'PP2（最終情報）' },
-];
+const TP_LIST: Array<{ key: PhaseId; label: string; isTurningPoint: boolean }> = PHASES.map(
+  (p) => ({
+    key: p.id,
+    label: `${p.label}（${p.subtitle}）`,
+    isTurningPoint: p.isTurningPoint,
+  }),
+);
 
 export const CoreElementsEditor: React.FC = () => {
   const { project, updateConcept, updateTheme, updateSkeleton } = useStoryStore();
   const { concept, theme, skeleton } = project.coreElements;
-  const [dragOverTp, setDragOverTp] = useState<keyof TurningPointWhatIfs | null>(null);
+  const [dragOverTp, setDragOverTp] = useState<PhaseId | null>(null);
 
   const handleChainChange = (index: number, value: string) => {
     const next = [...concept.whatIfChain];
@@ -57,7 +59,7 @@ export const CoreElementsEditor: React.FC = () => {
     });
   };
 
-  const handleTpAdd = (tpKey: keyof TurningPointWhatIfs) => {
+  const handleTpAdd = (tpKey: PhaseId) => {
     updateConcept({
       turningPointWhatIfs: {
         ...concept.turningPointWhatIfs,
@@ -66,7 +68,7 @@ export const CoreElementsEditor: React.FC = () => {
     });
   };
 
-  const handleTpChange = (tpKey: keyof TurningPointWhatIfs, index: number, value: string) => {
+  const handleTpChange = (tpKey: PhaseId, index: number, value: string) => {
     const next = [...concept.turningPointWhatIfs[tpKey]];
     next[index] = value;
     updateConcept({
@@ -77,7 +79,7 @@ export const CoreElementsEditor: React.FC = () => {
     });
   };
 
-  const handleTpRemove = (tpKey: keyof TurningPointWhatIfs, index: number) => {
+  const handleTpRemove = (tpKey: PhaseId, index: number) => {
     updateConcept({
       turningPointWhatIfs: {
         ...concept.turningPointWhatIfs,
@@ -86,12 +88,8 @@ export const CoreElementsEditor: React.FC = () => {
     });
   };
 
-  const handleTpMove = (
-    tpKey: keyof TurningPointWhatIfs,
-    index: number,
-    direction: 'up' | 'down',
-  ) => {
-    const tpOrder: Array<keyof TurningPointWhatIfs> = ['PP1', 'MP', 'PP2'];
+  const handleTpMove = (tpKey: PhaseId, index: number, direction: 'up' | 'down') => {
+    const tpOrder: PhaseId[] = ['P1', 'PP1', 'P2', 'MP', 'P3', 'PP2', 'P4'];
     const tpIdx = tpOrder.indexOf(tpKey);
     const list = concept.turningPointWhatIfs[tpKey];
 
@@ -138,11 +136,7 @@ export const CoreElementsEditor: React.FC = () => {
     }
   };
 
-  const handleTpDrop = (
-    fromKey: keyof TurningPointWhatIfs,
-    fromIdx: number,
-    toKey: keyof TurningPointWhatIfs,
-  ) => {
+  const handleTpDrop = (fromKey: PhaseId, fromIdx: number, toKey: PhaseId) => {
     if (fromKey === toKey) return;
     const item = concept.turningPointWhatIfs[fromKey][fromIdx];
     if (item === undefined) return;
@@ -311,14 +305,14 @@ export const CoreElementsEditor: React.FC = () => {
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="block text-xs font-semibold text-slate-700">
-                途中評価：転換点ごとの「What if?」
+                途中評価：パート・転換点ごとの「What if?」
               </label>
               <span className="text-[11px] text-slate-400">
-                ↑↓やドラッグで転換点をまたいで移動可
+                ↑↓やドラッグでパート・転換点をまたいで移動可
               </span>
             </div>
             <div className="space-y-2.5">
-              {TP_LIST.map(({ key, label }, tpIdx) => {
+              {TP_LIST.map(({ key, label, isTurningPoint }, tpIdx) => {
                 const items = concept.turningPointWhatIfs[key];
                 const isDragOver = dragOverTp === key;
                 return (
@@ -338,7 +332,7 @@ export const CoreElementsEditor: React.FC = () => {
                       if (!raw) return;
                       try {
                         const parsed = JSON.parse(raw) as {
-                          fromKey: keyof TurningPointWhatIfs;
+                          fromKey: PhaseId;
                           fromIdx: number;
                         };
                         handleTpDrop(parsed.fromKey, parsed.fromIdx, key);
@@ -349,11 +343,19 @@ export const CoreElementsEditor: React.FC = () => {
                     className={`rounded-lg border p-2.5 transition-colors ${
                       isDragOver
                         ? 'border-amber-400 bg-amber-50/80'
-                        : 'border-slate-200 bg-slate-50/60'
+                        : isTurningPoint
+                          ? 'border-amber-200 bg-amber-50/40'
+                          : 'border-slate-200 bg-slate-50/60'
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-amber-800">{label}</span>
+                      <span
+                        className={`text-[11px] font-bold ${
+                          isTurningPoint ? 'text-amber-800' : 'text-slate-700'
+                        }`}
+                      >
+                        {label}
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleTpAdd(key)}

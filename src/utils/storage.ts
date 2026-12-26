@@ -139,9 +139,13 @@ export function parseStoryProject(raw: string): StoryProject {
           drivesPlot: rawConcept?.evaluations?.drivesPlot ?? false,
         },
         turningPointWhatIfs: {
+          P1: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.P1),
           PP1: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.PP1),
+          P2: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.P2),
           MP: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.MP),
+          P3: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.P3),
           PP2: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.PP2),
+          P4: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.P4),
         },
         notes: rawConcept?.notes ?? '',
       },

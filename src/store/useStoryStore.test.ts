@@ -173,9 +173,13 @@ describe('useStoryStore', () => {
     );
     expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
     expect(legacy.coreElements.concept.turningPointWhatIfs).toEqual({
+      P1: [],
       PP1: ['旧PP1'],
+      P2: [],
       MP: [],
+      P3: [],
       PP2: [],
+      P4: [],
     });
     expect(legacy.coreElements.skeleton.problem).toBe('');
     expect(legacy.characters).toHaveLength(1);
