@@ -109,6 +109,16 @@ export function parseStoryProject(raw: string): StoryProject {
     return { ...row, characterId: autoCharId };
   });
 
+  const normalizeWhatIfList = (val: unknown): string[] => {
+    if (Array.isArray(val)) {
+      return val.filter((item): item is string => typeof item === 'string');
+    }
+    if (typeof val === 'string' && val.trim() !== '') {
+      return [val];
+    }
+    return [];
+  };
+
   return {
     version: data.version ?? '1.0',
     meta: {
@@ -129,9 +139,9 @@ export function parseStoryProject(raw: string): StoryProject {
           drivesPlot: rawConcept?.evaluations?.drivesPlot ?? false,
         },
         turningPointWhatIfs: {
-          PP1: rawConcept?.turningPointWhatIfs?.PP1 ?? '',
-          MP: rawConcept?.turningPointWhatIfs?.MP ?? '',
-          PP2: rawConcept?.turningPointWhatIfs?.PP2 ?? '',
+          PP1: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.PP1),
+          MP: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.MP),
+          PP2: normalizeWhatIfList(rawConcept?.turningPointWhatIfs?.PP2),
         },
         notes: rawConcept?.notes ?? '',
       },

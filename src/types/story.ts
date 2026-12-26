@@ -117,16 +117,18 @@ export interface ConceptEvaluations {
   drivesPlot: boolean;
 }
 
+export interface TurningPointWhatIfs {
+  PP1: string[];
+  MP: string[];
+  PP2: string[];
+}
+
 export interface ConceptData {
   whatIf: string;
   whatIfChain: string[];
   genre: string;
   evaluations: ConceptEvaluations;
-  turningPointWhatIfs: {
-    PP1: string;
-    MP: string;
-    PP2: string;
-  };
+  turningPointWhatIfs: TurningPointWhatIfs;
   notes: string;
 }
 

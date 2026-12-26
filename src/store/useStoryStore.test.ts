@@ -157,13 +157,26 @@ describe('useStoryStore', () => {
       JSON.stringify({
         version: '1.0',
         meta: { id: 'p1', title: '旧データ', updatedAt: '2026-12-19T00:00:00Z' },
-        coreElements: { concept: { whatIf: '旧WhatIf', genre: '', notes: '' }, theme: { statement: '', notes: '' } },
+        coreElements: {
+          concept: {
+            whatIf: '旧WhatIf',
+            genre: '',
+            notes: '',
+            turningPointWhatIfs: { PP1: '旧PP1', MP: '', PP2: '' },
+          },
+          theme: { statement: '', notes: '' },
+        },
         rows: [{ id: 'r1', section: 'character', label: '旧キャラ' }],
         columns: [],
         beats: {},
       }),
     );
     expect(legacy.coreElements.concept.whatIf).toBe('旧WhatIf');
+    expect(legacy.coreElements.concept.turningPointWhatIfs).toEqual({
+      PP1: ['旧PP1'],
+      MP: [],
+      PP2: [],
+    });
     expect(legacy.coreElements.skeleton.problem).toBe('');
     expect(legacy.characters).toHaveLength(1);
     expect(legacy.characters[0].name).toBe('旧キャラ');

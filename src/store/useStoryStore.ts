@@ -96,9 +96,9 @@ export function createDefaultProject(): StoryProject {
           drivesPlot: false,
         },
         turningPointWhatIfs: {
-          PP1: '',
-          MP: '',
-          PP2: '',
+          PP1: [],
+          MP: [],
+          PP2: [],
         },
         notes: '',
       },

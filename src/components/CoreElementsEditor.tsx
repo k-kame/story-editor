@@ -1,7 +1,17 @@
-import React from 'react';
-import { CheckSquare, Compass, Lightbulb, Plus, Target, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckSquare,
+  Compass,
+  GripVertical,
+  Lightbulb,
+  Plus,
+  Target,
+  Trash2,
+} from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
-import { ConceptEvaluations } from '../types/story';
+import { ConceptEvaluations, TurningPointWhatIfs } from '../types/story';
 
 const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> = [
   { key: 'originality', label: 'オリジナリティがあって新鮮か' },
@@ -11,9 +21,16 @@ const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> 
   { key: 'drivesPlot', label: '新たな「What if?」を生み、プロット展開を促すか' },
 ];
 
+const TP_LIST: Array<{ key: keyof TurningPointWhatIfs; label: string }> = [
+  { key: 'PP1', label: 'PP1（インサイティングインシデント）' },
+  { key: 'MP', label: 'MP（ミッドポイント）' },
+  { key: 'PP2', label: 'PP2（最終情報）' },
+];
+
 export const CoreElementsEditor: React.FC = () => {
   const { project, updateConcept, updateTheme, updateSkeleton } = useStoryStore();
   const { concept, theme, skeleton } = project.coreElements;
+  const [dragOverTp, setDragOverTp] = useState<keyof TurningPointWhatIfs | null>(null);
 
   const handleChainChange = (index: number, value: string) => {
     const next = [...concept.whatIfChain];
@@ -25,9 +42,116 @@ export const CoreElementsEditor: React.FC = () => {
     updateConcept({ whatIfChain: [...concept.whatIfChain, ''] });
   };
 
+  const handleMoveChain = (index: number, direction: 'up' | 'down') => {
+    const targetIdx = direction === 'up' ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= concept.whatIfChain.length) return;
+    const next = [...concept.whatIfChain];
+    const [removed] = next.splice(index, 1);
+    next.splice(targetIdx, 0, removed);
+    updateConcept({ whatIfChain: next });
+  };
+
   const handleRemoveChain = (index: number) => {
     updateConcept({
       whatIfChain: concept.whatIfChain.filter((_, i) => i !== index),
+    });
+  };
+
+  const handleTpAdd = (tpKey: keyof TurningPointWhatIfs) => {
+    updateConcept({
+      turningPointWhatIfs: {
+        ...concept.turningPointWhatIfs,
+        [tpKey]: [...concept.turningPointWhatIfs[tpKey], ''],
+      },
+    });
+  };
+
+  const handleTpChange = (tpKey: keyof TurningPointWhatIfs, index: number, value: string) => {
+    const next = [...concept.turningPointWhatIfs[tpKey]];
+    next[index] = value;
+    updateConcept({
+      turningPointWhatIfs: {
+        ...concept.turningPointWhatIfs,
+        [tpKey]: next,
+      },
+    });
+  };
+
+  const handleTpRemove = (tpKey: keyof TurningPointWhatIfs, index: number) => {
+    updateConcept({
+      turningPointWhatIfs: {
+        ...concept.turningPointWhatIfs,
+        [tpKey]: concept.turningPointWhatIfs[tpKey].filter((_, i) => i !== index),
+      },
+    });
+  };
+
+  const handleTpMove = (
+    tpKey: keyof TurningPointWhatIfs,
+    index: number,
+    direction: 'up' | 'down',
+  ) => {
+    const tpOrder: Array<keyof TurningPointWhatIfs> = ['PP1', 'MP', 'PP2'];
+    const tpIdx = tpOrder.indexOf(tpKey);
+    const list = concept.turningPointWhatIfs[tpKey];
+
+    if (direction === 'up') {
+      if (index > 0) {
+        const next = [...list];
+        const [item] = next.splice(index, 1);
+        next.splice(index - 1, 0, item);
+        updateConcept({
+          turningPointWhatIfs: { ...concept.turningPointWhatIfs, [tpKey]: next },
+        });
+      } else if (tpIdx > 0) {
+        const prevKey = tpOrder[tpIdx - 1];
+        const nextSource = list.filter((_, i) => i !== index);
+        const nextTarget = [...concept.turningPointWhatIfs[prevKey], list[index]];
+        updateConcept({
+          turningPointWhatIfs: {
+            ...concept.turningPointWhatIfs,
+            [tpKey]: nextSource,
+            [prevKey]: nextTarget,
+          },
+        });
+      }
+    } else {
+      if (index < list.length - 1) {
+        const next = [...list];
+        const [item] = next.splice(index, 1);
+        next.splice(index + 1, 0, item);
+        updateConcept({
+          turningPointWhatIfs: { ...concept.turningPointWhatIfs, [tpKey]: next },
+        });
+      } else if (tpIdx < tpOrder.length - 1) {
+        const nextKey = tpOrder[tpIdx + 1];
+        const nextSource = list.filter((_, i) => i !== index);
+        const nextTarget = [list[index], ...concept.turningPointWhatIfs[nextKey]];
+        updateConcept({
+          turningPointWhatIfs: {
+            ...concept.turningPointWhatIfs,
+            [tpKey]: nextSource,
+            [nextKey]: nextTarget,
+          },
+        });
+      }
+    }
+  };
+
+  const handleTpDrop = (
+    fromKey: keyof TurningPointWhatIfs,
+    fromIdx: number,
+    toKey: keyof TurningPointWhatIfs,
+  ) => {
+    if (fromKey === toKey) return;
+    const item = concept.turningPointWhatIfs[fromKey][fromIdx];
+    if (item === undefined) return;
+    updateConcept({
+      turningPointWhatIfs: {
+        ...concept.turningPointWhatIfs,
+        [fromKey]: concept.turningPointWhatIfs[fromKey].filter((_, i) => i !== fromIdx),
+        [toKey]: [...concept.turningPointWhatIfs[toKey], item],
+      },
     });
   };
 
@@ -109,7 +233,7 @@ export const CoreElementsEditor: React.FC = () => {
             ) : (
               <div className="space-y-2">
                 {concept.whatIfChain.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="flex items-center gap-1.5">
                     <span className="w-6 text-right text-xs font-semibold text-slate-400">
                       #{idx + 1}
                     </span>
@@ -120,6 +244,26 @@ export const CoreElementsEditor: React.FC = () => {
                       placeholder="さらに「もし〜なら？」"
                       className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     />
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => handleMoveChain(idx, 'up')}
+                      title="上へ移動"
+                      aria-label="上へ移動"
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === concept.whatIfChain.length - 1}
+                      onClick={() => handleMoveChain(idx, 'down')}
+                      title="下へ移動"
+                      aria-label="下へ移動"
+                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveChain(idx)}
@@ -165,37 +309,130 @@ export const CoreElementsEditor: React.FC = () => {
 
           {/* Turning Point What if? */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              途中評価：転換点ごとの「What if?」
-            </label>
-            <div className="space-y-2">
-              {(
-                [
-                  { key: 'PP1', label: 'PP1（インサイティングインシデント）' },
-                  { key: 'MP', label: 'MP（ミッドポイント）' },
-                  { key: 'PP2', label: 'PP2（最終情報）' },
-                ] as const
-              ).map(({ key, label }) => (
-                <div key={key}>
-                  <span className="mb-0.5 block text-[11px] font-medium text-amber-800">
-                    {label}
-                  </span>
-                  <input
-                    type="text"
-                    value={concept.turningPointWhatIfs[key]}
-                    onChange={(e) =>
-                      updateConcept({
-                        turningPointWhatIfs: {
-                          ...concept.turningPointWhatIfs,
-                          [key]: e.target.value,
-                        },
-                      })
-                    }
-                    placeholder={`${key} で生まれる「もし〜なら？」`}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
-                  />
-                </div>
-              ))}
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                途中評価：転換点ごとの「What if?」
+              </label>
+              <span className="text-[11px] text-slate-400">
+                ↑↓やドラッグで転換点をまたいで移動可
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {TP_LIST.map(({ key, label }, tpIdx) => {
+                const items = concept.turningPointWhatIfs[key];
+                const isDragOver = dragOverTp === key;
+                return (
+                  <div
+                    key={key}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverTp !== key) setDragOverTp(key);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverTp === key) setDragOverTp(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragOverTp(null);
+                      const raw = e.dataTransfer.getData('application/x-tp-whatif');
+                      if (!raw) return;
+                      try {
+                        const parsed = JSON.parse(raw) as {
+                          fromKey: keyof TurningPointWhatIfs;
+                          fromIdx: number;
+                        };
+                        handleTpDrop(parsed.fromKey, parsed.fromIdx, key);
+                      } catch {
+                        // Ignore malformed payload
+                      }
+                    }}
+                    className={`rounded-lg border p-2.5 transition-colors ${
+                      isDragOver
+                        ? 'border-amber-400 bg-amber-50/80'
+                        : 'border-slate-200 bg-slate-50/60'
+                    }`}
+                  >
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-amber-800">{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleTpAdd(key)}
+                        className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50"
+                      >
+                        <Plus className="h-3 w-3" />
+                        追加
+                      </button>
+                    </div>
+
+                    {items.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        「追加」から {key} の「もし〜なら？」を追加できます
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {items.map((val, idx) => {
+                          const canMoveUp = !(tpIdx === 0 && idx === 0);
+                          const canMoveDown = !(
+                            tpIdx === TP_LIST.length - 1 && idx === items.length - 1
+                          );
+                          return (
+                            <div
+                              key={idx}
+                              draggable
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData(
+                                  'application/x-tp-whatif',
+                                  JSON.stringify({ fromKey: key, fromIdx: idx }),
+                                );
+                                e.dataTransfer.effectAllowed = 'move';
+                              }}
+                              className="flex items-center gap-1"
+                            >
+                              <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-slate-300" />
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => handleTpChange(key, idx, e.target.value)}
+                                placeholder={`${key} で生まれる「もし〜なら？」`}
+                                className="flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                              />
+                              <button
+                                type="button"
+                                disabled={!canMoveUp}
+                                onClick={() => handleTpMove(key, idx, 'up')}
+                                title="上へ（先頭の場合は前の転換点へ）"
+                                aria-label="上へ移動"
+                                className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canMoveDown}
+                                onClick={() => handleTpMove(key, idx, 'down')}
+                                title="下へ（末尾の場合は次の転換点へ）"
+                                aria-label="下へ移動"
+                                className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleTpRemove(key, idx)}
+                                title="削除"
+                                aria-label="削除"
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
