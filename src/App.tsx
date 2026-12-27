@@ -7,7 +7,9 @@ import {
   FolderOpen,
   LayoutGrid,
   Lightbulb,
+  Redo2,
   Save,
+  Undo2,
   Users,
 } from 'lucide-react';
 import { CharacterSheetEditor } from './components/CharacterSheetEditor';
@@ -31,7 +33,8 @@ import {
 const ACTIVE_TAB_KEY = 'story-editor:activeTab:v1';
 
 export function App() {
-  const { project, dirty, setTitle, setProject, resetProject, markSaved } = useStoryStore();
+  const { project, dirty, past, future, undo, redo, setTitle, setProject, resetProject, markSaved } =
+    useStoryStore();
   const [activeTab, setActiveTab] = useState<
     'core' | 'characters' | 'organizations' | 'matrix' | 'timeline'
   >(() => {
@@ -147,12 +150,35 @@ export function App() {
     showToast('JSON ファイルをエクスポートしました');
   };
 
-  // Ctrl+S / Cmd+S shortcut
+  // Ctrl+S / Cmd+S and Ctrl+Z / Ctrl+Y shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 's') {
         e.preventDefault();
         void handleSave();
+        return;
+      }
+
+      // Let native text undo/redo work inside text inputs/textareas
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+      if (key === 'z' && !e.shiftKey) {
+        if (past.length > 0) {
+          e.preventDefault();
+          undo();
+          showToast('元に戻しました');
+        }
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        if (future.length > 0) {
+          e.preventDefault();
+          redo();
+          showToast('やり直しました');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -185,6 +211,36 @@ export function App() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center rounded-lg border border-slate-300 bg-white">
+            <button
+              type="button"
+              disabled={past.length === 0}
+              onClick={() => {
+                undo();
+                showToast('元に戻しました');
+              }}
+              title="元に戻す (Ctrl+Z)"
+              aria-label="元に戻す"
+              className="inline-flex items-center gap-1 rounded-l-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-35"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">戻す</span>
+            </button>
+            <button
+              type="button"
+              disabled={future.length === 0}
+              onClick={() => {
+                redo();
+                showToast('やり直しました');
+              }}
+              title="やり直す (Ctrl+Y)"
+              aria-label="やり直す"
+              className="inline-flex items-center gap-1 rounded-r-lg border-l border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-35"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleNew}

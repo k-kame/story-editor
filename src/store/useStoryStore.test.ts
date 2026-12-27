@@ -11,7 +11,7 @@ import {
 
 describe('useStoryStore', () => {
   beforeEach(() => {
-    useStoryStore.setState({ project: createDefaultProject(), dirty: false });
+    useStoryStore.setState({ project: createDefaultProject(), dirty: false, past: [], future: [] });
   });
 
   it('initializes with 7 phases, 3 character rows, and 3 structure rows', () => {
@@ -326,5 +326,43 @@ describe('useStoryStore', () => {
     store.deleteOrganization(org2.id);
     expect(useStoryStore.getState().project.organizations).toHaveLength(1);
     expect(useStoryStore.getState().project.organizations[0].id).toBe(org1.id);
+  });
+
+  it('undoes and redoes character deletion, organization deletion, and matrix column deletion', () => {
+    const store = useStoryStore.getState();
+
+    // 1. Character deletion + undo + redo
+    const char = store.addCharacter('テストキャラ', true);
+    const charRow = useStoryStore.getState().project.rows.find((r) => r.characterId === char.id)!;
+    const col1 = useStoryStore.getState().project.columns[0].id;
+    store.addBeat(charRow.id, col1, { title: '消えてほしくないビート' });
+
+    store.deleteCharacter(char.id);
+    expect(useStoryStore.getState().project.characters.some((c) => c.id === char.id)).toBe(false);
+    expect(useStoryStore.getState().project.beats[makeCellKey(charRow.id, col1)]).toBeUndefined();
+
+    store.undo();
+    expect(useStoryStore.getState().project.characters.some((c) => c.id === char.id)).toBe(true);
+    expect(useStoryStore.getState().project.beats[makeCellKey(charRow.id, col1)]).toHaveLength(1);
+
+    store.redo();
+    expect(useStoryStore.getState().project.characters.some((c) => c.id === char.id)).toBe(false);
+
+    // 2. Organization deletion + undo
+    const org = store.addOrganization('削除テスト組織');
+    store.deleteOrganization(org.id);
+    expect(useStoryStore.getState().project.organizations).toHaveLength(0);
+    store.undo();
+    expect(useStoryStore.getState().project.organizations).toHaveLength(1);
+    expect(useStoryStore.getState().project.organizations[0].name).toBe('削除テスト組織');
+
+    // 3. Matrix column deletion + undo
+    store.insertColumn(col1, 'after');
+    const p1Cols = useStoryStore.getState().project.columns.filter((c) => c.phase === 'P1');
+    const extraColId = p1Cols[1].id;
+    store.deleteColumn(extraColId);
+    expect(useStoryStore.getState().project.columns.filter((c) => c.phase === 'P1')).toHaveLength(1);
+    store.undo();
+    expect(useStoryStore.getState().project.columns.filter((c) => c.phase === 'P1')).toHaveLength(2);
   });
 });

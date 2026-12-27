@@ -139,7 +139,11 @@ export function createDefaultProject(): StoryProject {
 interface StoryState {
   project: StoryProject;
   dirty: boolean;
+  past: StoryProject[];
+  future: StoryProject[];
 
+  undo: () => void;
+  redo: () => void;
   setTitle: (title: string) => void;
   setProject: (project: StoryProject, markDirty?: boolean) => void;
   resetProject: () => void;
@@ -227,32 +231,108 @@ function touchProject(project: StoryProject): StoryProject {
   };
 }
 
-export const useStoryStore = create<StoryState>((set) => ({
-  project: loadAutosave() ?? createDefaultProject(),
-  dirty: false,
+const MAX_HISTORY = 50;
 
-  setTitle: (title) =>
-    set((state) => ({
-      dirty: true,
-      project: touchProject({
-        ...state.project,
-        meta: { ...state.project.meta, title },
-      }),
-    })),
+export const useStoryStore = create<StoryState>((rawSet) => {
+  let lastCoalesceKey: string | null = null;
+  let lastCoalesceTime = 0;
 
-  setProject: (project, markDirty = false) =>
-    set({
-      project,
-      dirty: markDirty,
-    }),
+  const set = (
+    fn: (state: StoryState) => Partial<StoryState> | StoryState,
+    coalesceKey?: string,
+  ) =>
+    rawSet((state) => {
+      const result = fn(state);
+      if (!('project' in result) || !result.project || result.project === state.project) {
+        return result;
+      }
+      const now = Date.now();
+      const shouldCoalesce =
+        Boolean(coalesceKey) &&
+        coalesceKey === lastCoalesceKey &&
+        now - lastCoalesceTime < 1000;
 
-  resetProject: () =>
-    set({
-      project: createDefaultProject(),
-      dirty: false,
-    }),
+      lastCoalesceKey = coalesceKey ?? null;
+      lastCoalesceTime = now;
 
-  markSaved: () => set({ dirty: false }),
+      if (shouldCoalesce) {
+        return { ...result, future: [] };
+      }
+
+      return {
+        ...result,
+        past: [...state.past, state.project].slice(-MAX_HISTORY),
+        future: [],
+      };
+    });
+
+  return {
+    project: loadAutosave() ?? createDefaultProject(),
+    dirty: false,
+    past: [],
+    future: [],
+
+    undo: () => {
+      lastCoalesceKey = null;
+      rawSet((state) => {
+        if (state.past.length === 0) return state;
+        const previous = state.past[state.past.length - 1];
+        return {
+          project: previous,
+          dirty: true,
+          past: state.past.slice(0, -1),
+          future: [state.project, ...state.future].slice(0, MAX_HISTORY),
+        };
+      });
+    },
+
+    redo: () => {
+      lastCoalesceKey = null;
+      rawSet((state) => {
+        if (state.future.length === 0) return state;
+        const next = state.future[0];
+        return {
+          project: next,
+          dirty: true,
+          past: [...state.past, state.project].slice(-MAX_HISTORY),
+          future: state.future.slice(1),
+        };
+      });
+    },
+
+    setTitle: (title) =>
+      set(
+        (state) => ({
+          dirty: true,
+          project: touchProject({
+            ...state.project,
+            meta: { ...state.project.meta, title },
+          }),
+        }),
+        'text:title',
+      ),
+
+    setProject: (project, markDirty = false) => {
+      lastCoalesceKey = null;
+      rawSet({
+        project,
+        dirty: markDirty,
+        past: [],
+        future: [],
+      });
+    },
+
+    resetProject: () => {
+      lastCoalesceKey = null;
+      rawSet({
+        project: createDefaultProject(),
+        dirty: false,
+        past: [],
+        future: [],
+      });
+    },
+
+    markSaved: () => rawSet({ dirty: false }),
 
   updateConcept: (patch) =>
     set((state) => ({
@@ -1070,4 +1150,5 @@ export const useStoryStore = create<StoryState>((set) => ({
         organizations: state.project.organizations.filter((o) => o.id !== orgId),
       }),
     })),
-}));
+  };
+});
