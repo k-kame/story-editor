@@ -65,6 +65,7 @@ export function createDefaultProject(): StoryProject {
     { id: 'row-char-2', section: 'character', characterId: 'char-2', label: 'キャラ2' },
     { id: 'row-char-3', section: 'character', characterId: 'char-3', label: 'キャラ3' },
     { id: 'row-struct-1', section: 'structure', label: '障害' },
+    { id: 'row-struct-4', section: 'structure', label: '新規要素' },
     { id: 'row-struct-2', section: 'structure', label: '(サブ)コンセプト' },
     { id: 'row-struct-3', section: 'structure', label: 'テーマ' },
   ];

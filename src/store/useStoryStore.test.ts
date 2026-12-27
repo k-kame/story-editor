@@ -14,11 +14,11 @@ describe('useStoryStore', () => {
     useStoryStore.setState({ project: createDefaultProject(), dirty: false, past: [], future: [] });
   });
 
-  it('initializes with 7 phases, 3 character rows, and 3 structure rows', () => {
+  it('initializes with 7 phases, 3 character rows, and 4 structure rows', () => {
     const { project } = useStoryStore.getState();
     expect(project.columns).toHaveLength(7);
     expect(project.rows.filter((r) => r.section === 'character')).toHaveLength(3);
-    expect(project.rows.filter((r) => r.section === 'structure')).toHaveLength(3);
+    expect(project.rows.filter((r) => r.section === 'structure')).toHaveLength(4);
   });
 
   it('inserts, moves, and deletes columns within the same phase', () => {

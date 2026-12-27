@@ -35,6 +35,14 @@ const ROLE_BADGE_STYLES: Record<BeatRole, string> = {
   other: 'bg-indigo-50 text-indigo-700 border-indigo-200',
 };
 
+const STRUCTURE_ROW_HINTS: Record<string, string> = {
+  障害: 'キャラの前進を止める壁・ペナルティ・期限',
+  新規要素: 'その区間で初登場するガジェット・ルール・謎・伏線',
+  '(サブ)コンセプト': '学園・日常の小さな「もしも」（本編の軸を支える変化球）',
+  サブコンセプト: '学園・日常の小さな「もしも」（本編の軸を支える変化球）',
+  テーマ: '「真理・教訓」がどう揺さぶられ、どう回収されるか',
+};
+
 interface EditingBeatTarget {
   rowId: string;
   colId: string;
@@ -174,13 +182,20 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
                 {linkedChar?.name ?? row.label}
               </div>
             ) : (
-              <input
-                type="text"
-                value={row.label}
-                onChange={(e) => updateRow(row.id, { label: e.target.value })}
-                aria-label="行ラベル"
-                className="w-full rounded px-1.5 py-0.5 text-sm font-semibold text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300"
-              />
+              <div>
+                <input
+                  type="text"
+                  value={row.label}
+                  onChange={(e) => updateRow(row.id, { label: e.target.value })}
+                  aria-label="行ラベル"
+                  className="w-full rounded px-1.5 py-0.5 text-sm font-semibold text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                />
+                {STRUCTURE_ROW_HINTS[row.label.trim()] && (
+                  <p className="px-1.5 text-[10px] leading-snug text-slate-500">
+                    {STRUCTURE_ROW_HINTS[row.label.trim()]}
+                  </p>
+                )}
+              </div>
             )}
             {row.subLabel !== undefined ? (
               <input
@@ -404,6 +419,9 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
           <tr>
             <th className="sticky left-0 z-30 w-56 min-w-56 border-b border-r border-slate-300 bg-slate-100 px-3 py-1.5 text-left text-[11px] font-medium text-slate-500">
               シーン／転換点列
+              <span className="mt-0.5 block text-[10px] font-normal text-slate-400">
+                その場面での行動・本音・変化
+              </span>
             </th>
             {orderedColumns.map((col) => {
               const phaseCols = project.columns.filter((c) => c.phase === col.phase);
