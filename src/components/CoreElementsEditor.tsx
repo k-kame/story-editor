@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { ConceptEvaluations, PHASES, PhaseId, WhatIfItem } from '../types/story';
+import { MarkdownField } from './MarkdownField';
 
 const EVALUATION_ITEMS: Array<{ key: keyof ConceptEvaluations; label: string }> = [
   { key: 'originality', label: 'オリジナリティがあって新鮮か' },
@@ -514,12 +515,11 @@ export const CoreElementsEditor: React.FC = () => {
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               コンセプトメモ
             </label>
-            <textarea
+            <MarkdownField
               rows={3}
               value={concept.notes}
-              onChange={(e) => updateConcept({ notes: e.target.value })}
-              placeholder="舞台設定やフックの補足メモ"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              onChange={(val) => updateConcept({ notes: val })}
+              placeholder="舞台設定やフックの補足メモ（ダブルクリックで編集）"
             />
           </div>
         </section>
@@ -541,12 +541,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 テーマ（ストーリーが伝える意味）
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={theme.statement}
-                onChange={(e) => updateTheme({ statement: e.target.value })}
+                onChange={(val) => updateTheme({ statement: val })}
                 placeholder="例：無知や思い込みを手放し、他者と対等に協力する責任を引き受ける話"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
 
@@ -554,12 +553,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 人物のアークとの連動
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={theme.arcConnection}
-                onChange={(e) => updateTheme({ arcConnection: e.target.value })}
+                onChange={(val) => updateTheme({ arcConnection: val })}
                 placeholder="主人公がどの「内面の悪魔」を克服するとこのテーマが立ち現れるか"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
 
@@ -567,12 +565,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 テーマ補足メモ
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={theme.notes}
-                onChange={(e) => updateTheme({ notes: e.target.value })}
+                onChange={(val) => updateTheme({ notes: val })}
                 placeholder="対比させたい価値観やサブテーマなど"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
           </section>
@@ -594,12 +591,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 【問題】主人公が解決すべきこと
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={skeleton.problem}
-                onChange={(e) => updateSkeleton({ problem: e.target.value })}
+                onChange={(val) => updateSkeleton({ problem: val })}
                 placeholder="物語の開始時に主人公が直面している解決すべき問題"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
 
@@ -607,12 +603,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 【敵】問題解決を阻むもの（外的勢力・自分自身の思い込み等）
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={skeleton.enemy}
-                onChange={(e) => updateSkeleton({ enemy: e.target.value })}
+                onChange={(val) => updateSkeleton({ enemy: val })}
                 placeholder="敵対キャラクター、環境、あるいは主人公自身の無知・思い込み"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
 
@@ -620,12 +615,11 @@ export const CoreElementsEditor: React.FC = () => {
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 【目的】主人公（および主要キャラ）が達成すべきゴール
               </label>
-              <textarea
+              <MarkdownField
                 rows={2}
                 value={skeleton.goal}
-                onChange={(e) => updateSkeleton({ goal: e.target.value })}
+                onChange={(val) => updateSkeleton({ goal: val })}
                 placeholder="最終的に獲得／奪還／達成したいもの"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
             </div>
           </section>

@@ -161,6 +161,14 @@ export const MarkdownField: React.FC<MarkdownFieldProps> = ({
     }
   }, [isEditing]);
 
+  useEffect(() => {
+    if (isEditing && textareaRef.current) {
+      const el = textareaRef.current;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    }
+  }, [isEditing, value]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
       e.preventDefault();
@@ -244,7 +252,7 @@ export const MarkdownField: React.FC<MarkdownFieldProps> = ({
           onKeyDown={handleKeyDown}
           onBlur={() => setIsEditing(false)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-indigo-400 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          className={`w-full resize-none overflow-hidden rounded-lg border border-indigo-400 bg-white px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-200 ${minHeightClass}`}
         />
         <p className="mt-1 text-[10px] text-slate-400">
           Markdown 対応（`- ` でリスト継続 / Esc またはフォーカス外れでプレビュー表示）
