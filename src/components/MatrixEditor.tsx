@@ -178,8 +178,13 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
         >
           <div className="group flex flex-col gap-1">
             {row.section === 'character' ? (
-              <div className="px-1.5 py-0.5 text-sm font-semibold text-slate-800">
-                {linkedChar?.name ?? row.label}
+              <div className="px-1.5 py-0.5">
+                <div className="text-sm font-semibold text-slate-800">
+                  {linkedChar?.name ?? row.label}
+                </div>
+                {linkedChar?.role && (
+                  <div className="text-[11px] font-normal text-slate-500">{linkedChar.role}</div>
+                )}
               </div>
             ) : (
               <div>
