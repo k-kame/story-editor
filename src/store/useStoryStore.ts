@@ -184,6 +184,7 @@ interface StoryState {
   // Beat operations (cells)
   addBeat: (rowId: string, colId: string, beat?: Partial<BeatCard>) => BeatCard;
   updateBeat: (rowId: string, colId: string, beatId: string, patch: Partial<BeatCard>) => void;
+  duplicateBeat: (rowId: string, colId: string, beatId: string) => BeatCard | null;
   deleteBeat: (rowId: string, colId: string, beatId: string) => void;
   moveBeat: (
     fromRowId: string,
@@ -196,6 +197,7 @@ interface StoryState {
   // Unplaced beat dock & checklist operations (Step 2B)
   addUnplacedBeat: (beat?: Partial<BeatCard>) => BeatCard;
   updateUnplacedBeat: (beatId: string, patch: Partial<BeatCard>) => void;
+  duplicateUnplacedBeat: (beatId: string) => BeatCard | null;
   deleteUnplacedBeat: (beatId: string) => void;
   placeBeatFromDock: (beatId: string, toRowId: string, toColId: string) => void;
   unplaceBeatToDock: (fromRowId: string, fromColId: string, beatId: string) => void;
@@ -794,6 +796,39 @@ export const useStoryStore = create<StoryState>((rawSet) => {
       };
     }),
 
+  duplicateBeat: (rowId, colId, beatId) => {
+    let copied: BeatCard | null = null;
+    set((state) => {
+      const key = makeCellKey(rowId, colId);
+      const existing = state.project.beats[key] ?? [];
+      const idx = existing.findIndex((b) => b.id === beatId);
+      if (idx === -1) return state;
+
+      const orig = existing[idx];
+      copied = {
+        ...orig,
+        id: createId('beat'),
+        title: orig.title ? `${orig.title} (コピー)` : '無題のビート (コピー)',
+        tags: [...orig.tags],
+      };
+
+      const nextList = [...existing];
+      nextList.splice(idx + 1, 0, copied);
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          beats: {
+            ...state.project.beats,
+            [key]: nextList,
+          },
+        }),
+      };
+    });
+    return copied;
+  },
+
   deleteBeat: (rowId, colId, beatId) =>
     set((state) => {
       const key = makeCellKey(rowId, colId);
@@ -876,6 +911,34 @@ export const useStoryStore = create<StoryState>((rawSet) => {
         ),
       }),
     })),
+
+  duplicateUnplacedBeat: (beatId) => {
+    let copied: BeatCard | null = null;
+    set((state) => {
+      const idx = state.project.unplacedBeats.findIndex((b) => b.id === beatId);
+      if (idx === -1) return state;
+
+      const orig = state.project.unplacedBeats[idx];
+      copied = {
+        ...orig,
+        id: createId('beat'),
+        title: orig.title ? `${orig.title} (コピー)` : '無題のビート (コピー)',
+        tags: [...orig.tags],
+      };
+
+      const nextList = [...state.project.unplacedBeats];
+      nextList.splice(idx + 1, 0, copied);
+
+      return {
+        dirty: true,
+        project: touchProject({
+          ...state.project,
+          unplacedBeats: nextList,
+        }),
+      };
+    });
+    return copied;
+  },
 
   deleteUnplacedBeat: (beatId) =>
     set((state) => ({

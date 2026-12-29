@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GripVertical, Plus, Sparkles, X } from 'lucide-react';
+import { Copy, GripVertical, Plus, Sparkles, X } from 'lucide-react';
 import { useStoryStore } from '../store/useStoryStore';
 import { BEAT_ROLE_LABELS, BeatCard, BeatRole } from '../types/story';
 import { BeatModal } from './BeatModal';
@@ -21,6 +21,7 @@ export const UnplacedBeatsDock: React.FC<UnplacedBeatsDockProps> = ({ onClose })
     project,
     addUnplacedBeat,
     updateUnplacedBeat,
+    duplicateUnplacedBeat,
     deleteUnplacedBeat,
     unplaceBeatToDock,
   } = useStoryStore();
@@ -145,7 +146,21 @@ export const UnplacedBeatsDock: React.FC<UnplacedBeatsDockProps> = ({ onClose })
                 >
                   {BEAT_ROLE_LABELS[beat.role]}
                 </span>
-                <GripVertical className="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-500" />
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      duplicateUnplacedBeat(beat.id);
+                    }}
+                    title="ビートを複製"
+                    aria-label="ビートを複製"
+                    className="rounded p-0.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-indigo-600 group-hover:opacity-100"
+                  >
+                    <Copy className="h-3 w-3" />
+                  </button>
+                  <GripVertical className="h-3.5 w-3.5 text-slate-300 group-hover:text-slate-500" />
+                </div>
               </div>
               <p className="text-xs font-semibold text-slate-800 leading-snug">
                 {beat.title || '（無題のビート）'}
@@ -166,6 +181,7 @@ export const UnplacedBeatsDock: React.FC<UnplacedBeatsDockProps> = ({ onClose })
           rowLabel="未配置ビート"
           colLabel="アイデアストック"
           onSave={(patch) => updateUnplacedBeat(editingBeat.id, patch)}
+          onDuplicate={() => duplicateUnplacedBeat(editingBeat.id)}
           onDelete={() => deleteUnplacedBeat(editingBeat.id)}
           onClose={() => setEditingBeat(null)}
         />

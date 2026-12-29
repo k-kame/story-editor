@@ -6,6 +6,7 @@ import {
   ArrowUp,
   BookOpen,
   Columns2,
+  Copy,
   Plus,
   Rows2,
   Sparkles,
@@ -74,6 +75,7 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
     deleteRow,
     addBeat,
     updateBeat,
+    duplicateBeat,
     deleteBeat,
     moveBeat,
     placeBeatFromDock,
@@ -314,7 +316,7 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
                     draggable
                     onDragStart={(e) => handleDragStart(e, row.id, col.id, beat.id)}
                     onClick={() => setEditingBeat({ rowId: row.id, colId: col.id, beat })}
-                    className="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
+                    className="group/beat cursor-pointer rounded-lg border border-slate-200 bg-white p-2 shadow-xs transition hover:border-indigo-300 hover:shadow-sm"
                   >
                     <div className="mb-1 flex items-center justify-between gap-1">
                       <span
@@ -324,6 +326,18 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
                       >
                         {BEAT_ROLE_LABELS[beat.role]}
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          duplicateBeat(row.id, col.id, beat.id);
+                        }}
+                        title="ビートを複製"
+                        aria-label="ビートを複製"
+                        className="rounded p-0.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-indigo-600 group-hover/beat:opacity-100"
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
                     </div>
                     <p className="text-xs font-semibold text-slate-800 leading-snug">
                       {beat.title || '（無題のビート）'}
@@ -609,6 +623,9 @@ export const MatrixEditor: React.FC<MatrixEditorProps> = ({ onOpenCharacter }) =
           colLabel={editingColLabel}
           onSave={(patch) =>
             updateBeat(editingBeat.rowId, editingBeat.colId, editingBeat.beat.id, patch)
+          }
+          onDuplicate={() =>
+            duplicateBeat(editingBeat.rowId, editingBeat.colId, editingBeat.beat.id)
           }
           onDelete={() =>
             deleteBeat(editingBeat.rowId, editingBeat.colId, editingBeat.beat.id)

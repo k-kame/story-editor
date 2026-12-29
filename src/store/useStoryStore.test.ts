@@ -74,6 +74,17 @@ describe('useStoryStore', () => {
     expect(useStoryStore.getState().project.beats[makeCellKey(row1, col1)]).toBeUndefined();
     expect(useStoryStore.getState().project.beats[makeCellKey(row2, col2)]).toHaveLength(1);
 
+    const copied = store.duplicateBeat(row2, col2, beat.id);
+    expect(copied).not.toBeNull();
+    expect(useStoryStore.getState().project.beats[makeCellKey(row2, col2)]).toHaveLength(2);
+    expect(useStoryStore.getState().project.beats[makeCellKey(row2, col2)][1].title).toBe(
+      'フック (コピー)',
+    );
+    expect(useStoryStore.getState().project.beats[makeCellKey(row2, col2)][1].progressInfo).toBe(
+      '主人公の日常と欠陥',
+    );
+
+    store.deleteBeat(row2, col2, copied!.id);
     store.deleteBeat(row2, col2, beat.id);
     expect(useStoryStore.getState().project.beats[makeCellKey(row2, col2)]).toBeUndefined();
   });
