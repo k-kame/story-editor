@@ -33,6 +33,10 @@ export function getActiveFileName(): string | null {
   return activeFileHandle?.name ?? null;
 }
 
+export function hasActiveFileHandle(): boolean {
+  return activeFileHandle !== null;
+}
+
 export function clearActiveFileHandle(): void {
   activeFileHandle = null;
 }
@@ -233,6 +237,17 @@ export async function openProjectWithFilePicker(): Promise<{
   const project = parseStoryProject(text);
   activeFileHandle = handle;
   return { project, fileName: handle.name };
+}
+
+export async function reloadProjectFromActiveHandle(): Promise<{
+  project: StoryProject;
+  fileName: string;
+} | null> {
+  if (!activeFileHandle) return null;
+  const file = await activeFileHandle.getFile();
+  const text = await file.text();
+  const project = parseStoryProject(text);
+  return { project, fileName: activeFileHandle.name };
 }
 
 export async function saveProjectToActiveHandle(project: StoryProject): Promise<string | null> {

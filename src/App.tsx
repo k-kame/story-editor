@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Lightbulb,
   Redo2,
+  RefreshCw,
   Save,
   Undo2,
   Users,
@@ -22,8 +23,10 @@ import {
   clearActiveFileHandle,
   downloadProjectAsJson,
   getActiveFileName,
+  hasActiveFileHandle,
   openProjectWithFilePicker,
   parseStoryProject,
+  reloadProjectFromActiveHandle,
   saveAutosave,
   saveProjectAsWithFilePicker,
   saveProjectToActiveHandle,
@@ -121,6 +124,26 @@ export function App() {
       window.alert(err instanceof Error ? err.message : 'ファイルの読み込みに失敗しました');
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleReload = async () => {
+    if (!hasActiveFileHandle()) return;
+    if (
+      dirty &&
+      !window.confirm('未保存の変更があります。ディスク上の最新ファイルで上書きして再読み込みしますか？')
+    ) {
+      return;
+    }
+    try {
+      const res = await reloadProjectFromActiveHandle();
+      if (res) {
+        setProject(res.project, false);
+        setFileName(res.fileName);
+        showToast(`${res.fileName} を再読み込みしました`);
+      }
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'ファイルの再読み込みに失敗しました');
     }
   };
 
@@ -257,6 +280,21 @@ export function App() {
           >
             <FolderOpen className="h-3.5 w-3.5" />
             開く
+          </button>
+
+          <button
+            type="button"
+            disabled={!fileName || !hasActiveFileHandle()}
+            onClick={() => void handleReload()}
+            title={
+              fileName && hasActiveFileHandle()
+                ? `${fileName} を再読み込み`
+                : '「開く」または「保存」でファイルを開くと有効になります'
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            再読込
           </button>
 
           <button
